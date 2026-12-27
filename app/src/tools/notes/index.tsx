@@ -3,10 +3,11 @@ import { useLoaderData } from 'react-router';
 import type { ItemSummary, Note } from '../../../shared/types';
 import { api } from '../../api';
 import { ItemList } from '../../sharing/ItemList';
+import { SearchableItems } from '../../sharing/SearchableItems';
 import { ButtonLink, Page } from '../../ui';
 import type { Tool } from '../registry';
 import { NoteEditor } from './NoteEditor';
-import { NoteView } from './NoteView';
+import { NoteView, place } from './NoteView';
 
 const loadNote = ({ params }: { params: { id?: string } }) => api<Note>('GET', `/notes/${params.id}`);
 
@@ -29,12 +30,14 @@ function Notes() {
   const items = useLoaderData<ItemSummary[]>().toSorted((a, b) => b.updatedAt - a.updatedAt);
   return (
     <Page title="Notes" actions={<ButtonLink to="/notes/new">New note</ButtonLink>}>
-      <ItemList
-        items={items}
-        path="notes"
-        empty={<p>You have no notes yet. Choose "New note" to write your first one.</p>}
-        note={(item) => `Changed ${day.format(item.updatedAt)}`}
-      />
+      <SearchableItems place={place}>
+        <ItemList
+          items={items}
+          path="notes"
+          empty={<p>You have no notes yet. Choose "New note" to write your first one.</p>}
+          note={(item) => `Changed ${day.format(item.updatedAt)}`}
+        />
+      </SearchableItems>
     </Page>
   );
 }

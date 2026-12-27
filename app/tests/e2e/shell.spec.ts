@@ -34,6 +34,7 @@ test('AC5.3 only admins see user management, and a new role shows on the next sc
   await db.doc(`users/${member.uid}`).update({ role: 'admin' });
   await page.keyboard.press('Escape');
   await page.getByRole('navigation').getByRole('link', { name: 'Todo' }).click();
+  await expect(page.getByRole('heading', { name: 'Todo', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Ana' }).click();
   await expect(page.getByRole('link', { name: 'User management' })).toBeVisible();
 });

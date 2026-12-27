@@ -11,5 +11,8 @@ Needs Node 24 and, for the tests, Java 25 or newer. Run `npx playwright install 
 | `npm run dev:local` | Run the app with local Firebase and made-up accounts, without any real project. Sign in once as `first.admin@example.com` to become admin. Data is gone when it stops |
 | `npm test` | Start local Firebase, then run the API and browser tests |
 | `npm run check` | Type check, tests and build |
+| `npm run test:browsers` | Run the main steps in Firefox, WebKit (Safari's engine) and Edge. Install them once with `npx playwright install firefox webkit msedge` |
+| `npm run timing` | Time the deployed app with a lot of data, on a separate test project. See [DEPLOY.md](DEPLOY.md), step 5 |
+| `npm run timing:local` | Try the timing script itself on local Firebase. Its times say nothing about the real app |
 
 Settings are listed in `.env.example`. To put the app online, follow [DEPLOY.md](DEPLOY.md).

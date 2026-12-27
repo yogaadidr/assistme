@@ -46,3 +46,37 @@ export interface Item extends ItemSummary {
 export interface Note extends Item {
   body: string;
 }
+
+/** Something inside an item. It has the same access as its item. */
+export interface Entry {
+  id: string;
+  version: number;
+  createdAt: number;
+}
+
+export interface Task extends Entry {
+  title: string;
+  description: string;
+  /** A date such as `2026-12-31`, or empty. */
+  dueDate: string;
+  /** Someone is working on it. Missing on tasks from before the board. */
+  started?: boolean;
+  completedAt: number | null;
+}
+
+export interface Bookmark extends Entry {
+  url: string;
+  title: string;
+  description: string;
+}
+
+/** A todo list or bookmark folder with everything in it. */
+export interface Container<E extends Entry> extends Item {
+  entries: E[];
+}
+
+/** A search result: the item itself, or an entry inside it. */
+export interface Match<E extends Entry = Entry> {
+  item: ItemSummary;
+  entry?: E;
+}

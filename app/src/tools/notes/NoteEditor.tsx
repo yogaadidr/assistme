@@ -3,7 +3,8 @@ import { type FormEvent, useState } from 'react';
 import { useLoaderData, useNavigate } from 'react-router';
 import type { Note } from '../../../shared/types';
 import { api } from '../../api';
-import { ButtonLink, ErrorNote, Page, TextBox, TextInput } from '../../ui';
+import { SaveProblem } from '../../sharing/SaveProblem';
+import { ButtonLink, Page, TextBox, TextInput } from '../../ui';
 import { UnsavedWarning, unsaved } from '../../unsaved';
 import { useSubmit } from '../../useSubmit';
 import { Markdown } from './Markdown';
@@ -11,16 +12,23 @@ import { Markdown } from './Markdown';
 export function NoteEditor() {
   const note = useLoaderData<Note | undefined>();
   const [id] = useState(() => note?.id ?? crypto.randomUUID());
-  const [saved] = useState({ title: note?.title ?? '', body: note?.body ?? '' });
-  const [version] = useState(note?.version);
+  const [saved, setSaved] = useState({ title: note?.title ?? '', body: note?.body ?? '' });
+  const [version, setVersion] = useState(note?.version);
   const [title, setTitle] = useState(saved.title);
   const [body, setBody] = useState(saved.body);
   const [preview, setPreview] = useState(false);
-  const { busy, error, submit } = useSubmit();
+  const { busy, error, setError, submit } = useSubmit();
   const navigate = useNavigate();
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  function load(latest: Pick<Note, 'title' | 'body' | 'version'>) {
+    setSaved(latest);
+    setTitle(latest.title);
+    setBody(latest.body);
+    setVersion(latest.version);
+    setError(undefined);
+  }
+
+  async function save(version: number | undefined) {
     const done = await submit(() =>
       version === undefined
         ? api('POST', '/notes', { id, title, body })
@@ -32,9 +40,14 @@ export function NoteEditor() {
     }
   }
 
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void save(version);
+  }
+
   return (
     <Page title={note ? 'Edit note' : 'New note'}>
-      <form onSubmit={(event) => void save(event)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <TextInput id="title" label="Title" required value={title} onChange={setTitle} error={error?.fields.title} />
         <div className="flex gap-2">
           <Button
@@ -71,7 +84,7 @@ export function NoteEditor() {
             helperText="Use Markdown: # for a heading, - for a list, **bold**, [text](address) for a link."
           />
         )}
-        {error && <ErrorNote>{error.message}</ErrorNote>}
+        <SaveProblem error={error} busy={busy} onLoad={load} onReplace={(latest) => void save(latest.version)} />
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>
             Save

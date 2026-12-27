@@ -6,7 +6,6 @@ const notes: ItemKind = {
   empty: { body: '' },
   input: noteInput,
   patch: notePatch,
-  read: async (doc) => ({ body: doc.get('body') }),
 };
 
 export const noteRoutes = itemRoutes(notes);

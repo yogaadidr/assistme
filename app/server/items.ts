@@ -1,12 +1,19 @@
-import { type DocumentData, type DocumentSnapshot, FieldPath, FieldValue } from 'firebase-admin/firestore';
-import { Hono } from 'hono';
+import {
+  type DocumentData,
+  type DocumentReference,
+  type DocumentSnapshot,
+  FieldPath,
+  FieldValue,
+  type Transaction,
+} from 'firebase-admin/firestore';
+import { type Context, Hono } from 'hono';
 import type { z } from 'zod';
 import * as schemas from '../shared/schemas.js';
-import type { Access, Item, ItemSummary, Level, Person } from '../shared/types.js';
+import type { Access, Entry, Item, ItemSummary, Level, Match, Person } from '../shared/types.js';
 import { type Env, requireGoogle, requireUser } from './auth.js';
 import { ApiError } from './errors.js';
 import { db } from './firebase.js';
-import { readBody } from './input.js';
+import { check, readBody } from './input.js';
 import { findPeople, findUser } from './people.js';
 
 /** The part that every shareable item has, whichever tool it belongs to. */
@@ -17,6 +24,8 @@ export interface ItemDoc {
   version: number;
   createdAt: number;
   updatedAt: number;
+  /** How many entries each page holds. Only for items with entries. */
+  pageCounts?: number[];
 }
 
 type Content = Record<string, unknown>;
@@ -27,9 +36,23 @@ export interface ItemKind {
   empty?: Content;
   input: z.ZodType<{ id: string; title: string }>;
   patch: z.ZodType<{ version: number }>;
-  /** The tool's own content, added when one item is opened. */
-  read?: (doc: DocumentSnapshot) => Promise<Content>;
+  /** For items that hold entries, such as the tasks of a list. */
+  entries?: EntryKind;
 }
+
+export interface EntryKind {
+  input: z.ZodType<{ id: string }>;
+  patch: z.ZodType<{ version: number }>;
+  /** The fields a search looks through. */
+  searched: string[];
+  /** Turns what was sent into what is stored. `current` is missing for a new entry. */
+  settle: (sent: Content, current?: Content) => Content;
+}
+
+/** Entries are stored in pages, so that a page fits in one document even with the longest texts. */
+const pageSize = 50;
+
+type Page = Record<string, Omit<Entry, 'id'> & Content>;
 
 const levels: Level[] = ['view', 'edit', 'owner'];
 
@@ -92,12 +115,36 @@ const summary = (id: string, item: ItemDoc, uid: string, people: Map<string, Per
   updatedAt: item.updatedAt,
 });
 
+const pageRef = (item: DocumentReference, page: number) => item.collection('pages').doc(String(page));
+
+const pageRefs = (item: DocumentReference, { pageCounts = [] }: ItemDoc) =>
+  pageCounts.map((_, page) => pageRef(item, page));
+
+interface Reader {
+  getAll(...refs: DocumentReference[]): Promise<DocumentSnapshot[]>;
+}
+
+async function readPages(refs: DocumentReference[], from: Reader = db): Promise<Page[]> {
+  if (refs.length === 0) return [];
+  const docs = await from.getAll(...refs);
+  return docs.map((doc) => doc.get('entries') ?? {});
+}
+
+const entriesOf = (pages: Page[]): (Entry & Content)[] =>
+  pages.flatMap((page) => Object.entries(page).map(([id, entry]) => ({ id, ...entry })));
+
+/** What an item holds besides the common part. */
+async function contentOf(kind: ItemKind, doc: DocumentSnapshot): Promise<Content> {
+  if (kind.entries) return { entries: entriesOf(await readPages(pageRefs(doc.ref, doc.data() as ItemDoc))) };
+  return Object.fromEntries(Object.keys(kind.empty ?? {}).map((key) => [key, doc.get(key)]));
+}
+
 async function detail(kind: ItemKind, doc: DocumentSnapshot, uid: string): Promise<Item & Content> {
   const item = permit(doc, uid, 'view');
   const shared = item.ownerId === uid ? Object.entries(item.access) : [];
   const [people, content] = await Promise.all([
     findPeople([item.ownerId, ...shared.map(([person]) => person)]),
-    kind.read?.(doc),
+    contentOf(kind, doc),
   ]);
   return {
     ...summary(doc.id, item, uid, people),
@@ -129,6 +176,7 @@ export function itemRoutes(kind: ItemKind) {
       tx.create(ref, {
         ...kind.empty,
         ...content,
+        ...(kind.entries && { pageCounts: [] }),
         ownerId: uid,
         access: {},
         version: 1,
@@ -137,6 +185,28 @@ export function itemRoutes(kind: ItemKind) {
       });
     });
     return c.json(await detail(kind, await ref.get(), uid), 201);
+  });
+
+  // The text travels in a header, which keeps it out of addresses and access logs.
+  routes.get('/search', async (c) => {
+    const { uid } = c.get('user');
+    const wanted = readSearch(c).toLowerCase();
+    const has = (content: Content, fields: string[]) =>
+      fields.some((field) => String(content[field]).toLowerCase().includes(wanted));
+    const docs = await accessibleItems(kind, uid);
+    const [items, contents] = await Promise.all([
+      summaries(docs, uid),
+      Promise.all(docs.map((doc) => contentOf(kind, doc))),
+    ]);
+    const matches = items.flatMap((item, index): Match[] => {
+      const { entries = [], ...own } = contents[index] as Content & { entries?: (Entry & Content)[] };
+      const found = entries.filter((entry) => has(entry, kind.entries!.searched));
+      return [
+        ...(has({ title: item.title, ...own }, ['title', ...Object.keys(own)]) ? [{ item }] : []),
+        ...found.map((entry) => ({ item, entry })),
+      ];
+    });
+    return c.json(matches);
   });
 
   routes.get('/:id', async (c) =>
@@ -159,7 +229,8 @@ export function itemRoutes(kind: ItemKind) {
   routes.delete('/:id', async (c) => {
     const ref = itemRef(kind, c.req.param('id'));
     await db.runTransaction(async (tx) => {
-      permit(await tx.get(ref), c.get('user').uid, 'owner');
+      const item = permit(await tx.get(ref), c.get('user').uid, 'owner');
+      for (const page of pageRefs(ref, item)) tx.delete(page);
       tx.delete(ref);
     });
     return c.body(null, 204);
@@ -189,6 +260,84 @@ export function itemRoutes(kind: ItemKind) {
     await db.runTransaction(async (tx) => {
       permit(await tx.get(ref), uid, person === uid ? 'view' : 'owner');
       tx.update(ref, new FieldPath('access', person), FieldValue.delete());
+    });
+    return c.body(null, 204);
+  });
+
+  if (kind.entries) routes.route('/:id/entries', entryRoutes(kind, kind.entries));
+  return routes;
+}
+
+function readSearch(c: Context): string {
+  let text: string;
+  try {
+    text = decodeURIComponent(c.req.header('X-Search') ?? '');
+  } catch {
+    throw new ApiError(400, 'invalid', 'The search could not be read.');
+  }
+  return check(schemas.searchInput, { search: text }).search;
+}
+
+/** Adding, changing and deleting what an item holds. Editing the item is allowed or refused as a whole. */
+function entryRoutes(kind: ItemKind, entryKind: EntryKind) {
+  const routes = new Hono<Env>();
+
+  /** Runs a change on the item's entries, all read in the same transaction. */
+  const change = <T>(
+    c: Context<Env>,
+    work: (tx: Transaction, item: { ref: DocumentReference; pageCounts: number[] }, pages: Page[]) => T,
+  ): Promise<T> => {
+    const ref = itemRef(kind, c.req.param('id') ?? '');
+    return db.runTransaction(async (tx) => {
+      const item = permit(await tx.get(ref), c.get('user').uid, 'edit');
+      return work(tx, { ref, pageCounts: item.pageCounts ?? [] }, await readPages(pageRefs(ref, item), tx));
+    });
+  };
+
+  const locate = (pages: Page[], id: string) => {
+    const page = pages.findIndex((entries) => Object.hasOwn(entries, id));
+    if (page < 0) throw gone();
+    return { page, entry: pages[page]![id]! };
+  };
+
+  routes.post('/', async (c) => {
+    const { id, ...sent } = await readBody(c, entryKind.input);
+    const saved = await change(c, (tx, { ref, pageCounts }, pages) => {
+      // A repeated request finds the entry it already added.
+      const existing = entriesOf(pages).find((entry) => entry.id === id);
+      if (existing) return existing;
+      const entry = { ...entryKind.settle(sent), version: 1, createdAt: Date.now() };
+      const room = pageCounts.findIndex((count) => count < pageSize);
+      const page = room < 0 ? pageCounts.length : room;
+      tx.set(pageRef(ref, page), { entries: { [id]: entry } }, { merge: true });
+      const counts = [...pageCounts];
+      counts[page] = (counts[page] ?? 0) + 1;
+      tx.update(ref, { pageCounts: counts });
+      return { id, ...entry };
+    });
+    return c.json(saved, 201);
+  });
+
+  routes.patch('/:entry', async (c) => {
+    const id = c.req.param('entry');
+    const { version, ...sent } = await readBody(c, entryKind.patch);
+    const saved = await change(c, (tx, { ref }, pages) => {
+      const { page, entry } = locate(pages, id);
+      const settled = entryKind.settle(sent, entry);
+      refuseStale({ id, ...entry }, version, settled);
+      const next = { ...entry, ...settled, version: entry.version + 1 };
+      tx.update(pageRef(ref, page), new FieldPath('entries', id), next);
+      return { id, ...next };
+    });
+    return c.json(saved);
+  });
+
+  routes.delete('/:entry', async (c) => {
+    const id = c.req.param('entry');
+    await change(c, (tx, { ref, pageCounts }, pages) => {
+      const { page } = locate(pages, id);
+      tx.update(pageRef(ref, page), new FieldPath('entries', id), FieldValue.delete());
+      tx.update(ref, { pageCounts: pageCounts.with(page, pageCounts[page]! - 1) });
     });
     return c.body(null, 204);
   });

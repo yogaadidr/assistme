@@ -1,6 +1,59 @@
 @import 'tailwindcss';
 @import '@idds/styles/tailwind/css/idds.css';
 
+/* The library's red for field errors is too light to read against its backgrounds (WCAG 1.4.3). */
+.ina-text-field .ina-text-field__helper-text.ina-text-field__helper-text--error,
+.ina-text-area__helper-text.ina-text-area__helper-text--error {
+  color: var(--ina-negative-600);
+}
+[data-theme='dark'] .ina-text-field .ina-text-field__helper-text.ina-text-field__helper-text--error,
+[data-theme='dark'] .ina-text-area__helper-text.ina-text-area__helper-text--error {
+  color: var(--ina-negative-400);
+}
+
+/* The neutral theme has no dark version of these two: main buttons and focus rings were dark on dark. */
+html[data-theme='dark'] {
+  --ina-primary-primary: var(--ina-neutral-25);
+  --ina-stroke-tertiary: var(--ina-neutral-25);
+}
+
+/* The library keeps this label's text dark in dark mode. */
+.ina-badge--soft.ina-badge--neutral {
+  color: var(--ina-content-primary);
+}
+
+/* The library's outline of an empty field is too faint to show where to type (WCAG 1.4.11). */
+.ina-text-field__wrapper--status-neutral,
+.ina-text-area__wrapper--status-neutral {
+  border-color: var(--ina-stroke-secondary);
+}
+
+/* iPhones zoom in on fields with smaller text, after which the page scrolls sideways. */
+@media (pointer: coarse) {
+  .ina-text-field .ina-text-field__input,
+  .ina-text-area__wrapper .ina-text-area__input,
+  select {
+    font-size: 1rem;
+  }
+}
+
+/* The library's error note keeps its light background in dark mode, but not its dark text. */
+[data-theme='dark'] .ina-alert__description {
+  color: var(--ina-neutral-800);
+}
+
+@layer base {
+  /* Dialogs and the screens before sign-in sit outside the app's frame and take their colors from here. */
+  body {
+    background: var(--color-background-primary);
+    color: var(--color-content-primary);
+  }
+  /* Browser-drawn parts, such as the date picker and checkboxes, follow the theme too. */
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+}
+
 @layer components {
   .markdown {
     display: flex;
@@ -42,7 +95,8 @@
     font-family: monospace;
   }
   .markdown pre {
-    overflow-x: auto;
     padding: 0.75rem;
+    /* Wide code wraps, because a scrolling box cannot be reached by keyboard in every browser. */
+    white-space: pre-wrap;
   }
 }

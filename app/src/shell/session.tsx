@@ -1,10 +1,10 @@
-import { Button, Modal } from '@idds/react';
+import { Button } from '@idds/react';
 import { onAuthStateChanged, signOut as signOutOfFirebase } from 'firebase/auth';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from '../../shared/types';
 import { ApiError, api, session } from '../api';
 import { auth, signInWithGoogle } from '../firebase';
-import { ErrorNote, Loading } from '../ui';
+import { Dialog, ErrorNote, LoadingScreen } from '../ui';
 import { SignIn, signInProblem } from './SignIn';
 
 type State =
@@ -108,7 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   switch (state.status) {
     case 'loading':
-      return <Loading />;
+      return <LoadingScreen />;
     case 'signedOut':
       return <SignIn message={state.message} />;
     case 'failed':
@@ -124,22 +124,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return (
         <SessionContext value={{ user: state.user, refresh, signOut }}>
           {children}
-          <Expired
-            open={state.expired}
-            user={state.user}
-            onSignedIn={() => {
-              setState({ ...state, expired: false });
-              settle();
-            }}
-            onLeave={() => void signOut()}
-          />
+          {state.expired && (
+            <Expired
+              user={state.user}
+              onSignedIn={() => {
+                setState({ ...state, expired: false });
+                settle();
+              }}
+              onLeave={() => void signOut()}
+            />
+          )}
         </SessionContext>
       );
   }
 }
 
-function Expired(props: { open: boolean; user: User; onSignedIn: () => void; onLeave: () => void }) {
-  const { open, user, onSignedIn, onLeave } = props;
+function Expired({ user, onSignedIn, onLeave }: { user: User; onSignedIn: () => void; onLeave: () => void }) {
   const [problem, setProblem] = useState<string>();
 
   async function signInAgain() {
@@ -155,9 +155,8 @@ function Expired(props: { open: boolean; user: User; onSignedIn: () => void; onL
   }
 
   return (
-    <Modal open={open} onClose={() => {}} title="Please sign in again" hideHeader closeOnBackdrop={false} size="sm">
+    <Dialog title="Please sign in again">
       <div className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-content-primary">Please sign in again</h2>
         <p className="text-content-secondary">
           Your session has ended. Sign in as {user.email} to continue where you were. If you sign out instead, any
           unsaved text is lost.
@@ -170,6 +169,6 @@ function Expired(props: { open: boolean; user: User; onSignedIn: () => void; onL
           <Button onClick={() => void signInAgain()}>Continue with Google</Button>
         </div>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

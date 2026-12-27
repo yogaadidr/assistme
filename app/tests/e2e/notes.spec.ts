@@ -88,7 +88,7 @@ test('AC6.1 AC9.4 own and shared notes are separate, newest change first', async
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByLabel('Text').fill('changed');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('changed')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Older', level: 1 })).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Notes' }).click();
   await expect(mine).toContainText(['Older', 'Newer']);
 

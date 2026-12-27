@@ -61,16 +61,37 @@ export async function openInNewWindow(browser: Browser, member: Member, path = '
 export async function expectAccessible(page: Page) {
   // Colors are only final once fades are over.
   await page.evaluate(async () => {
-    const fades = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+    // A dialog starts its fade a moment after it is added.
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    const fades = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
     await Promise.allSettled(fades.map((fade) => fade.finished));
   });
-  const { violations } = await new AxeBuilder({ page })
+  const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
-  const problems = violations.flatMap(({ id, nodes }) =>
+  // The tool leaves text in exactly the color of its background for a person to judge. Here it is always a mistake.
+  const invisible = incomplete
+    .filter(({ id }) => id === 'color-contrast')
+    .map((rule) => ({ ...rule, nodes: rule.nodes.filter(({ any }) => any[0]?.data?.messageKey === 'equalRatio') }));
+  const problems = [...violations, ...invisible].flatMap(({ id, nodes }) =>
     nodes.map((node) => `${id}: ${node.html} ${node.failureSummary}`),
   );
-  expect(problems).toEqual([]);
+  // Soft, so that one run lists the problems of every screen.
+  expect.soft(problems).toEqual([]);
+}
+
+/** The page never scrolls sideways, and nothing people press is cut off at the edges. */
+export async function expectNoSidewaysScroll(page: Page) {
+  const tooWide = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const controls = [...document.querySelectorAll('a, button, input, select, textarea')].filter((control) => {
+      const { left, right, width: size } = control.getBoundingClientRect();
+      return size > 1 && (left < -1 || right > width + 1);
+    });
+    const pageWidth = document.documentElement.scrollWidth;
+    return [...(pageWidth > width ? [`page: ${pageWidth} px`] : []), ...controls.map((control) => control.outerHTML)];
+  });
+  expect.soft(tooWide).toEqual([]);
 }
 
 /** Signs in through the window of local Firebase, which stands in for Google's. */
@@ -107,5 +128,23 @@ export async function createItem(
     updatedAt: now,
     ...content,
   });
+  return id;
+}
+
+/** Stores a todo list or folder with these entries in its first page. */
+export async function createContainer(
+  collection: 'todoLists' | 'bookmarkFolders',
+  owner: Member,
+  title: string,
+  entries: object[] = [],
+  access: Record<string, 'view' | 'edit'> = {},
+): Promise<string> {
+  const id = await createItem(collection, owner, title, { pageCounts: entries.length ? [entries.length] : [] }, access);
+  const blank = collection === 'todoLists' ? { dueDate: '', completedAt: null } : { url: 'https://example.com' };
+  const stored = entries.map((entry, index) => [
+    randomUUID(),
+    { title: '', description: '', ...blank, version: 1, createdAt: index, ...entry },
+  ]);
+  if (entries.length) await db.doc(`${collection}/${id}/pages/0`).set({ entries: Object.fromEntries(stored) });
   return id;
 }

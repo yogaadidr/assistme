@@ -77,6 +77,13 @@ function Account() {
 
   useEffect(() => menu.current?.hidePopover(), [pathname]);
 
+  function leave() {
+    if (!unsaved.current) return void signOut();
+    // The menu would stay on top of the warning.
+    menu.current?.hidePopover();
+    setWarning(true);
+  }
+
   return (
     <div className="ml-auto">
       <button type="button" popoverTarget="account" className="flex min-h-10 items-center gap-2 text-sm">
@@ -105,7 +112,7 @@ function Account() {
               setTheme(mode);
             }}
           />
-          <Button hierarchy="secondary" onClick={() => (unsaved.current ? setWarning(true) : void signOut())}>
+          <Button hierarchy="secondary" onClick={leave}>
             Sign out
           </Button>
         </div>

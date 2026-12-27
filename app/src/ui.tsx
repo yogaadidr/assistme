@@ -1,5 +1,5 @@
 import { Alert, Button, Modal, Spinner, TextArea, TextField } from '@idds/react';
-import type { ComponentProps, ReactNode, SelectHTMLAttributes } from 'react';
+import { type ComponentProps, type ReactNode, type SelectHTMLAttributes, useId, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 // The library's fields rewrite text that looks like code and cut it at 10,000 characters.
@@ -41,7 +41,7 @@ export function Select({ label, ...props }: { label: string } & SelectHTMLAttrib
   return (
     <select
       aria-label={label}
-      className="min-h-9 rounded-md border border-stroke-secondary bg-background-primary px-2 text-sm text-content-primary"
+      className="min-h-9 appearance-auto! rounded-md border border-stroke-secondary bg-background-primary px-2 text-sm text-content-primary"
       {...props}
     />
   );
@@ -57,6 +57,16 @@ export function Loading() {
       <Spinner title="Loading" spinnerOnly />
       <span className="sr-only">Loading</span>
     </div>
+  );
+}
+
+/** Fills the window until there is a screen to show. */
+export function LoadingScreen() {
+  return (
+    <>
+      <title>Assistant</title>
+      <Loading />
+    </>
   );
 }
 
@@ -90,17 +100,80 @@ export function ButtonLink({
   );
 }
 
+/**
+ * A place for a dialog on top of the page. While it is there, everything behind it is out of reach
+ * for mouse, keyboard and screen readers, and afterwards the focus returns to where it was.
+ */
+function useTopLayer() {
+  const [layer] = useState(() => document.createElement('div'));
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    const behind = [...document.body.querySelectorAll<HTMLElement>(':scope > :not([inert])')];
+    for (const part of behind) part.inert = true;
+    document.body.append(layer);
+    return () => {
+      layer.remove();
+      for (const part of behind) part.inert = false;
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [layer]);
+  return layer;
+}
+
+/** Without its own header, the library's dialog has no name and leaves the focus behind. */
+function nameDialog(heading: HTMLElement | null) {
+  heading?.closest('[role="dialog"]')?.setAttribute('aria-labelledby', heading.id);
+  heading?.focus();
+}
+
+/**
+ * The library moves the focus to its Close button shortly after a dialog opens. In a dialog with a
+ * form, typing can start at once instead.
+ */
+function useFormFocus(layer: HTMLElement) {
+  useLayoutEffect(() => {
+    const redirect = (event: FocusEvent) => {
+      const field = layer.querySelector<HTMLElement>('form input');
+      if (!field || !(event.target as Element).closest('.ina-modal__header')) return;
+      layer.removeEventListener('focusin', redirect);
+      const before = event.relatedTarget;
+      (before instanceof HTMLElement && layer.contains(before) ? before : field).focus();
+    };
+    layer.addEventListener('focusin', redirect);
+    return () => layer.removeEventListener('focusin', redirect);
+  }, [layer]);
+}
+
+/** Without `onClose`, the person has to choose one of the dialog's own buttons. */
 export function Dialog({
   title,
   onClose,
   children,
 }: {
   title: string;
-  onClose: () => void;
+  onClose?: () => void;
   children: ReactNode;
 }) {
+  const layer = useTopLayer();
+  useFormFocus(layer);
+  const headingId = useId();
   return (
-    <Modal open onClose={onClose} title={title} closeLabel="Close" closeOnBackdrop={false} size="md">
+    <Modal
+      open
+      container={layer}
+      // The library reports Escape to every open dialog, also to one that lies behind another.
+      onClose={() => !layer.inert && onClose?.()}
+      title={title}
+      closeLabel="Close"
+      hideHeader={!onClose}
+      closeOnBackdrop={false}
+      size={onClose ? 'md' : 'sm'}
+    >
+      {!onClose && (
+        <h2 id={headingId} ref={nameDialog} tabIndex={-1} className="mb-4 text-lg font-semibold outline-none">
+          {title}
+        </h2>
+      )}
       {children}
     </Modal>
   );

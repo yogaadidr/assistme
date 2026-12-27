@@ -4,7 +4,7 @@ import { createBrowserRouter, Link, useRevalidator, useRouteError } from 'react-
 import { RouterProvider } from 'react-router/dom';
 import { ApiError } from '../api';
 import { tools } from '../tools/registry';
-import { ErrorNote, Loading, Page } from '../ui';
+import { ErrorNote, LoadingScreen, Page } from '../ui';
 import { Home } from './Home';
 import { Shell } from './Shell';
 import { usersRoute } from './Users';
@@ -13,7 +13,7 @@ const createRouter = () =>
   createBrowserRouter([
     {
       element: <Shell />,
-      HydrateFallback: Loading,
+      HydrateFallback: LoadingScreen,
       children: [
         {
           errorElement: <Problem />,
