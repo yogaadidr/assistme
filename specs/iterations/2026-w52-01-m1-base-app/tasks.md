@@ -106,7 +106,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API tests pass for create, read, change, delete, limits and repeated creation. A stale save returns the latest version. Listing leaves out note bodies.
 
 ## T11: Notes screens
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC6.1, AC6.2, AC9.1, AC9.2, AC9.3, AC9.4]
 - Depends on: [T6, T10]

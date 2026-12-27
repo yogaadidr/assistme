@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: true,
   fullyParallel: true,
+  timeout: 20_000,
   reporter: 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],

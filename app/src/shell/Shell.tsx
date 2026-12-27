@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigation } from 'react-router';
 import { displayName } from '../../shared/types';
 import { tools } from '../tools/registry';
+import { ConfirmDialog } from '../ui';
+import { leaveWarning, unsaved } from '../unsaved';
 import { useSession } from './session';
 import { chooseTheme, currentTheme } from './theme';
 
@@ -69,6 +71,7 @@ export function Shell() {
 function Account() {
   const { user, signOut } = useSession();
   const [theme, setTheme] = useState(currentTheme);
+  const [warning, setWarning] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
@@ -102,11 +105,14 @@ function Account() {
               setTheme(mode);
             }}
           />
-          <Button hierarchy="secondary" onClick={() => void signOut()}>
+          <Button hierarchy="secondary" onClick={() => (unsaved.current ? setWarning(true) : void signOut())}>
             Sign out
           </Button>
         </div>
       </div>
+      {warning && (
+        <ConfirmDialog {...leaveWarning} onCancel={() => setWarning(false)} onConfirm={() => void signOut()} />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import { Alert, Spinner, TextArea, TextField } from '@idds/react';
+import { Alert, Button, Modal, Spinner, TextArea, TextField } from '@idds/react';
 import type { ComponentProps, ReactNode, SelectHTMLAttributes } from 'react';
+import { Link } from 'react-router';
 
 // The library's fields rewrite text that looks like code and cut it at 10,000 characters.
 // People's text must stay as typed; it is only ever shown as text, so it cannot run.
@@ -70,5 +71,74 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
       </div>
       {children}
     </>
+  );
+}
+
+export function ButtonLink({
+  to,
+  hierarchy = 'primary',
+  children,
+}: {
+  to: string;
+  hierarchy?: 'primary' | 'secondary';
+  children: ReactNode;
+}) {
+  return (
+    <Link to={to} className={`ina-button ina-button--${hierarchy} ina-button--md`}>
+      {children}
+    </Link>
+  );
+}
+
+export function Dialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Modal open onClose={onClose} title={title} closeLabel="Close" closeOnBackdrop={false} size="md">
+      {children}
+    </Modal>
+  );
+}
+
+export function ConfirmDialog({
+  title,
+  children,
+  confirm,
+  cancel = 'Cancel',
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  children: ReactNode;
+  confirm: string;
+  cancel?: string;
+  busy?: boolean;
+  error?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Dialog title={title} onClose={onCancel}>
+      <div className="flex flex-col gap-4">
+        <div className="wrap-anywhere">{children}</div>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button hierarchy="secondary" onClick={onCancel}>
+            {cancel}
+          </Button>
+          <Button disabled={busy} onClick={onConfirm}>
+            {confirm}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }

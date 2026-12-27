@@ -87,3 +87,25 @@ export async function useGoogleWindow(page: Page, button: string, email: string,
   await popup.locator('#display-name-input').fill(name);
   await popup.locator('#sign-in').click();
 }
+
+/** Stores an item directly, as if its owner had created and shared it. */
+export async function createItem(
+  collection: 'notes' | 'todoLists' | 'bookmarkFolders',
+  owner: Member,
+  title: string,
+  content: object = {},
+  access: Record<string, 'view' | 'edit'> = {},
+): Promise<string> {
+  const id = randomUUID();
+  const now = Date.now();
+  await db.collection(collection).doc(id).set({
+    ownerId: owner.uid,
+    access,
+    title,
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    ...content,
+  });
+  return id;
+}
