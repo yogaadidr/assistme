@@ -97,7 +97,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API tests pass using notes as the first item type. "Does not exist" and "no access" give identical answers.
 
 ## T10: Notes API
-- Status: todo
+- Status: done
 - Estimate: 3 h
 - Satisfies: [AC14.1]
 - Depends on: [T9]
