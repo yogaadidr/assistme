@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
-import type { User } from '../shared/types.js';
-import { type Env, type GoogleAccount, inactive, notInvited, requireGoogle, requireUser } from './auth.js';
+import { invitationInput, userPatch } from '../shared/schemas.js';
+import type { Invitation, Person, User } from '../shared/types.js';
+import { type Env, type GoogleAccount, inactive, notInvited, requireAdmin, requireGoogle, requireUser } from './auth.js';
 import { ApiError } from './errors.js';
 import { auth, db } from './firebase.js';
+import { readBody } from './input.js';
 
 type UserDoc = Omit<User, 'uid'> & { emailLower: string; createdAt: number };
 
@@ -18,6 +20,8 @@ const toUser = (uid: string, { email, name, photoUrl, role, status }: UserDoc): 
   role,
   status,
 });
+
+const byName = (a: Person, b: Person) => (a.name || a.email).localeCompare(b.name || b.email);
 
 export async function findUser(uid: string): Promise<User | null> {
   const doc = await users.doc(uid).get();
@@ -88,3 +92,54 @@ userRoutes.post('/session', requireGoogle, async (c) => {
 });
 
 userRoutes.get('/me', requireGoogle, requireUser, (c) => c.json(c.get('user')));
+
+userRoutes.use('/admin/*', requireGoogle, requireUser, requireAdmin);
+
+userRoutes.get('/admin/users', async (c) => {
+  const { docs } = await users.get();
+  return c.json(docs.map((doc) => toUser(doc.id, doc.data() as UserDoc)).sort(byName));
+});
+
+userRoutes.patch('/admin/users/:uid', async (c) => {
+  const patch = await readBody(c, userPatch);
+  const uid = c.req.param('uid');
+  const user = await db.runTransaction(async (tx) => {
+    const doc = await tx.get(users.doc(uid));
+    if (!doc.exists) throw new ApiError(404, 'not_found', 'This user no longer exists.');
+    const before = doc.data() as UserDoc;
+    const after = { ...before, ...patch };
+    const isActiveAdmin = (user: UserDoc) => user.role === 'admin' && user.status === 'active';
+    if (isActiveAdmin(before) && !isActiveAdmin(after)) {
+      const admins = await tx.get(users.where('role', '==', 'admin').where('status', '==', 'active'));
+      if (admins.size < 2) throw new ApiError(409, 'last_admin', 'The app needs at least one active admin.');
+    }
+    tx.update(doc.ref, patch);
+    return toUser(uid, after);
+  });
+  return c.json(user);
+});
+
+userRoutes.get('/admin/invitations', async (c) => {
+  const { docs } = await db.collection('invitations').get();
+  const open = docs.map((doc) => doc.data() as Invitation);
+  return c.json(open.map(({ email, createdAt }) => ({ email, createdAt })).sort((a, b) => b.createdAt - a.createdAt));
+});
+
+userRoutes.post('/admin/invitations', async (c) => {
+  const { email } = await readBody(c, invitationInput);
+  const created: Invitation = { email, createdAt: Date.now() };
+  await db.runTransaction(async (tx) => {
+    const members = await tx.get(users.where('emailLower', '==', email.toLowerCase()));
+    if (!members.empty) throw new ApiError(409, 'already_member', 'This person already has an account.');
+    if ((await tx.get(invitation(email))).exists) {
+      throw new ApiError(409, 'already_invited', 'This email address already has an open invitation.');
+    }
+    tx.create(invitation(email), { ...created, invitedBy: c.get('user').uid });
+  });
+  return c.json(created, 201);
+});
+
+userRoutes.delete('/admin/invitations/:email', async (c) => {
+  await invitation(c.req.param('email')).delete();
+  return c.body(null, 204);
+});

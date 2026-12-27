@@ -43,7 +43,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API tests named after the ACs pass, including unverified email, non-Google sign-in and a repeated joining request.
 
 ## T4: Invitations and user management API
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC2.1, AC2.2, AC2.3, AC3.1, AC3.2, AC3.3, AC3.4, AC4.2, AC4.3]
 - Depends on: [T3]
