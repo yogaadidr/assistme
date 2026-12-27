@@ -115,7 +115,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass. Loading, failed loading and failed saving are shown correctly. Sets the pattern that Todo and Bookmarks follow.
 
 ## T12: Share, conflict and delete dialogs
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC15.1, AC15.3]
 - Depends on: [T11]
@@ -124,7 +124,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass on notes: share, change to view, remove, give up access, and both choices after a conflict with typed text kept. The delete dialog names what will be lost.
 
 ## T13: Entry storage in pages
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC14.2, AC15.2]
 - Depends on: [T9]
@@ -133,7 +133,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Implements D5. API tests cover the 51st entry, reuse of freed space, 50 entries at maximum length, two simultaneous additions, repeated addition, and deleting an item with several pages.
 
 ## T14: Todo API and ordering
-- Status: todo
+- Status: done
 - Estimate: 3 h
 - Satisfies: [AC8.2, AC8.3, AC-NFR5]
 - Depends on: [T13]
@@ -142,7 +142,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Unit tests cover ordering and overdue dates. API tests cover tasks and limits, and check every row of the access table.
 
 ## T15: Todo screens
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC7.2, AC8.1, AC8.4, AC8.5]
 - Depends on: [T12, T14]
@@ -151,7 +151,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass, including sharing a list. Due dates use the browser's date field with an English label. The delete dialog states the number of tasks and people.
 
 ## T16: Bookmarks API
-- Status: todo
+- Status: done
 - Estimate: 2 h
 - Satisfies: [AC11.1, AC11.2, AC11.3]
 - Depends on: [T13]
@@ -160,7 +160,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API tests pass, including `javascript:` and `file:` addresses, addresses without a prefix, and the access table for folders.
 
 ## T17: Bookmarks screens
-- Status: todo
+- Status: done
 - Estimate: 3 h
 - Satisfies: [AC10.1, AC11.4]
 - Depends on: [T12, T16]
@@ -169,7 +169,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass, including sharing a folder. Opened sites cannot control the app's tab.
 
 ## T18: Search in every tool
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC12.1, AC12.2, AC12.3]
 - Depends on: [T15, T17]
@@ -178,7 +178,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API and browser tests pass for all three tools. The search text appears in no web address.
 
 ## T19: Accessibility, screen sizes and browsers
-- Status: todo
+- Status: in-progress (all checks pass in Chromium; Firefox, WebKit and Edge not run yet because they are not installed; the owner's phone checks are in app/DEPLOY.md, step 6)
 - Estimate: 4 h
 - Satisfies: [AC-NFR2, AC-NFR3, AC-NFR4]
 - Depends on: [T8, T18]
@@ -187,10 +187,18 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: The main steps pass at three widths in four browsers. Every screen passes the accessibility check in both modes and by keyboard. No Indonesian text remains. The owner completes the hand checks on a real phone.
 
 ## T20: Speed check, release and spec merge
-- Status: todo
+- Status: in-progress (timing script written and tried on local Firebase only; live timings, release and spec merge wait for the owner and T7)
 - Estimate: 4 h
 - Satisfies: [AC-NFR1]
 - Depends on: [T7, T19]
 - Parallel-safe: no
 - Touches: tests/ (timing), specs/product/
 - Definition of done: Timings on a separate test project meet NFR1. The owner invites a colleague and shares an item on the live app. The M1 spec is merged into `product/specification.md`, the changelog has its line, and the iteration is closed.
+
+## T21: Todo lists become kanban boards
+- Status: in-progress (requested by the owner on 2026-12-27; waiting for the owner's review)
+- Satisfies: [AC8.1, AC8.4, AC8.6, AC8.7]
+- Depends on: [T15]
+- Parallel-safe: no
+- Touches: server/tools/todo.ts, shared/, src/tools/todo/, src/ui.tsx
+- Definition of done: API and browser tests cover moving by dragging, by choosing a column and by keyboard, a failed move, and tasks stored before boards. Dialogs with a form start in their first field.

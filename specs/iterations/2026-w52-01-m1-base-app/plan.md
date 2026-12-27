@@ -87,13 +87,14 @@ Firestore, in `asia-southeast1` (Singapore), next to the API. **The location can
 | `users/{uid}` | email, emailLower, name, photoUrl, role (`admin` or `member`), status (`active` or `inactive`), createdAt |
 | `invitations/{emailLower}` | email, invitedBy, createdAt |
 | `todoLists/{id}`, `bookmarkFolders/{id}` | ownerId, access, title, version, pageCounts, createdAt, updatedAt |
-| `todoLists/{id}/pages/{n}` | entries: map of task ID to title, description, dueDate, completedAt, createdAt, version |
+| `todoLists/{id}/pages/{n}` | entries: map of task ID to title, description, dueDate, started, completedAt, createdAt, version |
 | `bookmarkFolders/{id}/pages/{n}` | entries: map of bookmark ID to url, title, description, createdAt, version |
 | `notes/{id}` | ownerId, access, title, body, version, createdAt, updatedAt |
 
 - `access` maps a user ID to `view` or `edit`. "Shared with me" is one query on that user's key. Firestore indexes such keys automatically, so no custom indexes are planned.
 - `pageCounts` holds the number of entries in each page. It gives the total for the delete confirmation.
 - `dueDate` is a plain date (`2026-12-31`) with no time. "Overdue" is worked out on the user's device.
+- A task's column follows from `completedAt` (Done) and `started` (In progress, otherwise To do). Completing keeps `started`, so reopening returns the task to its column. Tasks stored without `started` count as not started, so nothing is migrated. The address and collection keep the name `todo-lists`.
 - An item and its pages are deleted together in one transaction.
 - Joining is one transaction: create the user, create "My tasks", remove the invitation. The person in `FIRST_ADMIN_EMAIL` joins as admin without an invitation if they have no account yet.
 - Role and status changes check the number of active admins inside the same transaction, so two admins cannot remove each other at the same moment.
@@ -130,7 +131,8 @@ Errors have the form `{ code, message, fields?, latest? }`:
 | 409 | The version is out of date (`latest` is included), the last admin would be removed, or the email is already invited or registered |
 
 ## Dependencies and integrations
-- Running the app: React 19, React Router, `@idds/react`, `@tabler/icons-react`, Tailwind 4, `react-markdown`, Firebase web SDK (sign-in only), Hono, Zod, `firebase-admin`. Node 24. Exact versions are locked at setup.
+- Running the app: React 19, React Router, `@idds/react`, `@tabler/icons-react`, Tailwind 4, `react-markdown`, Firebase web SDK (sign-in only), Hono, Zod, `firebase-admin`, `google-auth-library` (already part of `firebase-admin`; used directly because `firebase-admin` passes the service account key to Firestore in a deprecated way). Node 24. Exact versions are locked at setup.
+- `jose` is held at 5.10.0 for `jwks-rsa`, a part of `firebase-admin`: Vercel cannot load version 6 from there, and the API then fails to start. Remove the hold in `package.json` once `tests/api/hosting.test.ts` passes without it.
 - Building and testing: Vite, TypeScript, Vitest, Playwright, axe, Firebase emulators.
 - The owner must create: a Firebase project with Google sign-in and Firestore, and a Vercel project. Settings needed are the Firebase web settings, the service account key and `FIRST_ADMIN_EMAIL`.
 - The Firebase emulators need Java 25 or newer, which is not installed on this computer.

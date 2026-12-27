@@ -26,8 +26,8 @@ Everyday information such as tasks, notes and saved links is scattered across se
 
 ## Terms
 - **Tool**: a self-contained part of the app: Todo, Notes or Bookmarks in M1.
-- **Item**: the unit that is owned and shared: a **todo list**, a **note** or a **bookmark folder**.
-- **Entry**: something inside an item: a **task** in a todo list or a **bookmark** in a folder. An entry always has the same access as its item.
+- **Item**: the unit that is owned and shared: a **todo board**, a **note** or a **bookmark folder**.
+- **Entry**: something inside an item: a **task** on a todo board or a **bookmark** in a folder. An entry always has the same access as its item.
 - **Owner** (of an item): the user who created it. The person who runs the app is called the **product owner**.
 
 ## Actors
@@ -68,8 +68,8 @@ Access to an item:
 - R6: Each tool separates the user's own items from items shared with them, and shows a helpful empty state when there are none.
 
 ### Todo
-- R7: A member can create, rename and delete todo lists. A new member starts with one list named "My tasks", which behaves like any other.
-- R8: Within a list, a task has a title and optionally a description and a due date. It can be added, edited, completed, reopened and deleted. Open tasks come first, ordered by due date with undated ones last, then by creation time. Completed tasks follow, most recently completed first. Open tasks past their due date are marked overdue.
+- R7: A member can create, rename and delete todo boards. A new member starts with one board named "My tasks", which behaves like any other.
+- R8: On a board, a task has a title and optionally a description and a due date. It can be added, edited, moved, completed, reopened and deleted. The board has three fixed columns: To do, In progress and Done. New tasks start in To do, and Done holds the completed ones. A task can be moved to any column by dragging it with a mouse, or by choosing the column, which also works by touch and keyboard. Within To do and In progress, tasks are ordered by due date with undated ones last, then by creation time. Done shows the most recently completed first. Open tasks past their due date are marked overdue.
 
 ### Notes
 - R9: A member can create, read, edit and delete notes. A note has a title and a body written in Markdown, shown formatted when reading (Q5). Notes are ordered by most recently changed.
@@ -106,7 +106,7 @@ Access to an item:
 ### Limits
 | Field | Required | Longest |
 |---|---|---|
-| Todo list, folder or note title | yes | 120 characters |
+| Todo board, folder or note title | yes | 120 characters |
 | Task title, bookmark title | task: yes, bookmark: no | 200 characters |
 | Task or bookmark description | no | 2,000 characters |
 | Note body | no | 100,000 characters |
@@ -132,7 +132,7 @@ Spaces at the start and end of titles and addresses are removed before checking.
 - AC4.1: Given a signed-in user, when they sign out, then going back in the browser shows no private content.
 - AC4.2: Given a user signed in on any device, when an admin deactivates them, then within 1 minute every request they make is refused and they are told the account is inactive.
 - AC4.3: Given a deactivated user, when an admin reactivates them, then they can sign in and find their items and access as before.
-- AC4.4: Given a list shared by a user who is then deactivated, when a colleague with access opens it, then it still works at the colleague's access level.
+- AC4.4: Given a board shared by a user who is then deactivated, when a colleague with access opens it, then it still works at the colleague's access level.
 
 ### App shell
 - AC5.1: Given a signed-in member, when they are on any screen, then Todo, Notes and Bookmarks can each be reached in at most two actions, at 360 px and at 1440 px wide.
@@ -142,13 +142,15 @@ Spaces at the start and end of titles and addresses are removed before checking.
 - AC6.2: Given a member with no items in a tool, when they open it, then they see a short explanation and a way to create the first one.
 
 ### Todo
-- AC7.1: Given a new member, when they first open Todo, then a list named "My tasks" exists.
-- AC7.2: Given a member, when they create or rename a list with a valid name, then the new name is shown and is still there after a reload.
-- AC8.1: Given a list the user can edit, when they add a task with only a title, then it appears among the open tasks.
-- AC8.2: Given tasks with and without due dates, some completed, when the list is shown, then the order matches R8.
-- AC8.3: Given an open task due yesterday by the date on the user's device, when the list is shown, then it is marked overdue in words or an icon with a text label, not by color alone; a task due today is not.
-- AC8.4: Given an open task, when the user completes it and then reopens it, then it returns to its place among the open tasks.
+- AC7.1: Given a new member, when they first open Todo, then a board named "My tasks" exists.
+- AC7.2: Given a member, when they create or rename a board with a valid name, then the new name is shown and is still there after a reload.
+- AC8.1: Given a board the user can edit, when they add a task with only a title, then it appears in To do.
+- AC8.2: Given tasks with and without due dates, some completed, when the board is shown, then the order matches R8.
+- AC8.3: Given an open task due yesterday by the date on the user's device, when the board is shown, then it is marked overdue in words or an icon with a text label, not by color alone; a task due today is not.
+- AC8.4: Given an open task, when the user completes it and then reopens it, then it returns to the column it was in before.
 - AC8.5: Given an empty or too long title, when the user saves, then nothing is saved, the field shows the reason and the typed text remains.
+- AC8.6: Given a board the user can edit, when they drag a task to another column or choose that column on the task, then it is shown there and is still there after a reload. Someone who can only view the board cannot move tasks.
+- AC8.7: Given a move that cannot be saved, when the save fails, then the task returns to its column and shows the reason.
 
 ### Notes
 - AC9.1: Given a member, when they save a note with headings, lists, links and emphasis, then reading it shows them formatted.
@@ -178,7 +180,7 @@ Spaces at the start and end of titles and addresses are removed before checking.
 - AC14.1: Given two people opened the same note, when the second saves after the first, then the second save is stopped and both choices in R14 are offered with the typed text intact.
 - AC14.2: Given two people change different tasks in the same list, when both save, then both changes are kept.
 - AC15.1: Given a user starts deleting, when they cancel the confirmation, then nothing changes.
-- AC15.2: Given a list or folder with entries, when its owner deletes it, then the confirmation states the number of entries and of people who will lose access, and afterwards it is gone for everyone.
+- AC15.2: Given a board or folder with entries, when its owner deletes it, then the confirmation states the number of entries and of people who will lose access, and afterwards it is gone for everyone.
 - AC15.3: Given a person has an item open that is then deleted, when they next act on it, then they are told it is no longer available.
 
 ### Quality

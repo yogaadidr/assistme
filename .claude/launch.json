@@ -1,6 +1,15 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "app", "run", "dev"], "port": 5173 }
+    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "app", "run", "dev"], "port": 5173 },
+    {
+      "name": "app-local",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd app && npx firebase emulators:exec --project demo-assistant 'vite --mode e2e --port 5175 --strictPort --bypass-lock'"
+      ],
+      "port": 5175
+    }
   ]
 }

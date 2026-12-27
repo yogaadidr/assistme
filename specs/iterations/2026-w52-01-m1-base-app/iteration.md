@@ -17,7 +17,7 @@ The owner and invited colleagues can sign in on a computer or phone, keep todos,
 - Sign-in, invitations and user management
 - App shell that later tools plug into
 - Todo, notes and bookmarks
-- Sharing a todo list, note or bookmark folder with view or edit access
+- Sharing a todo board, note or bookmark folder with view or edit access
 
 ## Out of scope
 - Wallet (M2), calculator and any other tool
