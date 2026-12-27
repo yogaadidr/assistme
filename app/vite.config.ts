@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { getRequestListener } from '@hono/node-server';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -19,7 +20,11 @@ const devApi: Plugin = {
   },
 };
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  // The API reads its settings from the environment. Tests never load the real ones.
+  const settings = { development: '.env.local', e2e: '.env.e2e' }[mode];
+  if (settings && existsSync(settings)) process.loadEnvFile(settings);
+  return {
   plugins: [react(), tailwindcss(), devApi],
   // Browser tests get their own cache so they can run beside "npm run dev".
   cacheDir: mode === 'e2e' ? 'node_modules/.vite-e2e' : 'node_modules/.vite',
@@ -31,4 +36,5 @@ export default defineConfig(({ mode }) => ({
     env: { FIRST_ADMIN_EMAIL: 'First.Admin@example.com' },
     include: ['tests/api/**/*.test.ts', '{src,server,shared}/**/*.test.{ts,tsx}'],
   },
-}));
+  };
+});

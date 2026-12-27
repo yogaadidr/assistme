@@ -5,6 +5,8 @@ const baseURL = 'http://localhost:5174';
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: true,
+  fullyParallel: true,
+  reporter: 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
   webServer: {

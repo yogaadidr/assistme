@@ -52,7 +52,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: API tests pass, including two simultaneous requests that would remove the last two admins.
 
 ## T5: Sign-in screen and session handling
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC1.4, AC1.5, AC4.1]
 - Depends on: [T3]

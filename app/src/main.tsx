@@ -1,14 +1,16 @@
 import '@idds/react/index.css';
 import './index.css';
-import { setBrandTheme } from '@idds/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import { SessionProvider } from './shell/session';
+import { startTheme } from './shell/theme';
 
-setBrandTheme('default');
+startTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <SessionProvider>
+      <h1>Signed in</h1>
+    </SessionProvider>
   </StrictMode>,
 );
