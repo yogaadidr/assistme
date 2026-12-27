@@ -79,7 +79,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Implements D1 and the first-visit risk. The owner creates the Firebase and Vercel projects using written steps, then signs in as first admin on the deployed app. The first visit after a quiet period is measured against 10 seconds; if it fails, stop and revisit D1.
 
 ## T8: User management screen
-- Status: todo
+- Status: done
 - Estimate: 3 h
 - Satisfies: []
 - Depends on: [T4, T6]

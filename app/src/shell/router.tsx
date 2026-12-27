@@ -7,6 +7,7 @@ import { tools } from '../tools/registry';
 import { ErrorNote, Loading, Page } from '../ui';
 import { Home } from './Home';
 import { Shell } from './Shell';
+import { usersRoute } from './Users';
 
 const createRouter = () =>
   createBrowserRouter([
@@ -19,6 +20,7 @@ const createRouter = () =>
           children: [
             { index: true, element: <Home /> },
             ...tools.map(({ path, routes }) => ({ path, children: routes })),
+            usersRoute,
             { path: '*', element: <NotFound /> },
           ],
         },
