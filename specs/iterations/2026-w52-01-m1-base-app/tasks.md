@@ -70,7 +70,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass at 360 and 1440 px. Adding a sample tool changes only the registry. Accessibility check passes in light and dark.
 
 ## T7: First deployment
-- Status: todo
+- Status: in-progress (steps written; waiting for the owner's Firebase and Vercel projects)
 - Estimate: 2 h
 - Satisfies: []
 - Depends on: [T6]

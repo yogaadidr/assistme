@@ -7,8 +7,9 @@ Needs Node 24 and, for the tests, Java 25 or newer. Run `npx playwright install 
 | Command | Purpose |
 |---|---|
 | `npm install` | Install libraries |
-| `npm run dev` | Run the app and API together at the address shown |
+| `npm run dev` | Run the app with your real Firebase project. Needs `.env.local` |
+| `npm run dev:local` | Run the app with local Firebase and made-up accounts, without any real project. Sign in once as `first.admin@example.com` to become admin. Data is gone when it stops |
 | `npm test` | Start local Firebase, then run the API and browser tests |
 | `npm run check` | Type check, tests and build |
 
-Settings are listed in `.env.example`.
+Settings are listed in `.env.example`. To put the app online, follow [DEPLOY.md](DEPLOY.md).
