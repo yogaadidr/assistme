@@ -61,7 +61,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Browser tests pass. An expired session asks for sign-in over the current screen and keeps typed text. Not-invited and inactive messages are shown.
 
 ## T6: Navigation, home and theme
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC5.1, AC5.2, AC5.3, AC-NFR8]
 - Depends on: [T5]
