@@ -3,7 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import type { User } from '../shared/types.js';
 import { ApiError } from './errors.js';
 import { auth } from './firebase.js';
-import { findUser } from './users.js';
+import { findUser } from './people.js';
 
 export interface GoogleAccount {
   uid: string;

@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { ApiError } from './errors.js';
+import { noteRoutes } from './tools/notes.js';
 import { userRoutes } from './users.js';
 
 export const app = new Hono().basePath('/api');
@@ -9,8 +11,18 @@ app.use(async (c, next) => {
   c.header('Cache-Control', 'no-store');
 });
 
+app.use(
+  bodyLimit({
+    maxSize: 1024 * 1024,
+    onError: () => {
+      throw new ApiError(400, 'invalid', 'This is too large to save.');
+    },
+  }),
+);
+
 app.get('/health', (c) => c.json({ status: 'ok' }));
 app.route('/', userRoutes);
+app.route('/notes', noteRoutes);
 
 app.notFound((c) => c.json({ code: 'not_found', message: 'Not found.' }, 404));
 

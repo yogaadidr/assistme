@@ -6,27 +6,11 @@ import { type Env, type GoogleAccount, inactive, notInvited, requireAdmin, requi
 import { ApiError } from './errors.js';
 import { auth, db } from './firebase.js';
 import { readBody } from './input.js';
+import { toUser, type UserDoc, users } from './people.js';
 
-type UserDoc = Omit<User, 'uid'> & { emailLower: string; createdAt: number };
-
-const users = db.collection('users');
 const invitation = (email: string) => db.collection('invitations').doc(email.toLowerCase());
 
-const toUser = (uid: string, { email, name, photoUrl, role, status }: UserDoc): User => ({
-  uid,
-  email,
-  name,
-  photoUrl,
-  role,
-  status,
-});
-
 const byName = (a: Person, b: Person) => (a.name || a.email).localeCompare(b.name || b.email);
-
-export async function findUser(uid: string): Promise<User | null> {
-  const doc = await users.doc(uid).get();
-  return doc.exists ? toUser(uid, doc.data() as UserDoc) : null;
-}
 
 /** Signs in an existing member, or admits an invited person or the first admin. */
 async function join(google: GoogleAccount): Promise<User> {
@@ -92,6 +76,14 @@ userRoutes.post('/session', requireGoogle, async (c) => {
 });
 
 userRoutes.get('/me', requireGoogle, requireUser, (c) => c.json(c.get('user')));
+
+userRoutes.get('/members', requireGoogle, requireUser, async (c) => {
+  const { docs } = await users.where('status', '==', 'active').get();
+  const people: Person[] = docs
+    .filter((doc) => doc.id !== c.get('user').uid)
+    .map((doc) => ({ uid: doc.id, name: doc.get('name'), email: doc.get('email') }));
+  return c.json(people.sort(byName));
+});
 
 userRoutes.use('/admin/*', requireGoogle, requireUser, requireAdmin);
 

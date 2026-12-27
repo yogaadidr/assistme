@@ -88,7 +88,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Completes US1 and US2 on screen. A browser test invites a person, cancels an invitation, changes a role, deactivates and reactivates. Refusals show their reason.
 
 ## T9: Shared item API: ownership, access and versions
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC13.1, AC13.2, AC13.3, AC13.4, AC13.5, AC13.6, AC13.7, AC13.8, AC4.4]
 - Depends on: [T3]
