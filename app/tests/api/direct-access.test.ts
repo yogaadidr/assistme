@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
-import { db, documentUrl, googleIdToken } from '../firebase.js';
+import { db } from '../../server/firebase.js';
+import { documentUrl, googleIdToken } from '../firebase.js';
 
 const visitor = async () => ({});
 const signedIn = async () => ({ Authorization: `Bearer ${await googleIdToken('member@example.com')}` });

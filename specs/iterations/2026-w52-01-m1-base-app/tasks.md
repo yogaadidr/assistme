@@ -34,7 +34,7 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Definition of done: Implements the plan's test strategy and D2. One command starts the emulators and runs one API test and one browser test. A test proves direct Firestore access is refused. Needs Java 25 or newer.
 
 ## T3: Sign-in check, joining and first admin
-- Status: todo
+- Status: done
 - Estimate: 4 h
 - Satisfies: [AC1.1, AC1.2, AC1.3, AC7.1]
 - Depends on: [T2]

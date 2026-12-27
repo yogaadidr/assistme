@@ -6,5 +6,5 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["api", "server", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["api", "server", "shared", "tests", "vite.config.ts", "playwright.config.ts"]
 }
