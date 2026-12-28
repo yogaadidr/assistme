@@ -22,7 +22,7 @@ test('AC11.1 AC11.2 AC11.3 bookmarks are added, refused with the reason, edited 
   const ana = await createMember('Ana');
   await open(page, ana, `/bookmarks/${await createContainer('bookmarkFolders', ana, 'Reading')}`);
   await page.getByRole('button', { name: 'Add bookmark' }).click();
-  const form = page.getByRole('form', { name: 'Add bookmark' });
+  const form = page.getByRole('dialog', { name: 'New bookmark' }).getByRole('form');
   await form.getByLabel('Web address').fill('javascript:alert(1)');
   await form.getByRole('button', { name: 'Add bookmark' }).click();
   await expect(form.getByText('Enter a valid web address that starts with http:// or https://.')).toBeVisible();
@@ -35,6 +35,8 @@ test('AC11.1 AC11.2 AC11.3 bookmarks are added, refused with the reason, edited 
     'href',
     'https://example.com/page',
   );
+  await expect(form).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add bookmark' }).click();
   await form.getByLabel('Web address').fill('https://example.org');
   await form.getByLabel('Title').fill('A first one');
   await form.getByRole('button', { name: 'Add bookmark' }).click();
@@ -42,7 +44,7 @@ test('AC11.1 AC11.2 AC11.3 bookmarks are added, refused with the reason, edited 
   await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Edit A first one' }).click();
-  await page.getByRole('form', { name: 'Edit bookmark' }).getByLabel('Title').fill('Zebra');
+  await page.getByRole('dialog', { name: 'Edit bookmark' }).getByLabel('Title').fill('Zebra');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(bookmarks(page)).toContainText(['example.com', 'Zebra']);
   await page.getByRole('button', { name: 'Delete Zebra' }).click();

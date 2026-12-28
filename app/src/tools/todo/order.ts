@@ -1,34 +1,19 @@
-import type { Task } from '../../../shared/types';
+import { type Column, doneColumn, type Task } from '../../../shared/types';
 
-export const columns = [
-  { id: 'todo', name: 'To do' },
-  { id: 'doing', name: 'In progress' },
-  { id: 'done', name: 'Done' },
-] as const;
-export type Column = (typeof columns)[number]['id'];
-
-/** The part of a task that decides its column, as sent to the API. */
-export interface Progress {
-  started?: boolean;
-  completed: boolean;
+/** The open column a task is in, or returns to when it is reopened. Without its own, that is the first one. */
+export function openColumnOf({ column, started }: Pick<Task, 'column' | 'started'>, columns: Column[]): string {
+  const own = column ?? (started ? 'doing' : undefined);
+  return columns.some(({ id }) => id === own && id !== doneColumn) ? own! : columns[0]!.id;
 }
 
-/** What puts a task in each column. A completed task remembers whether it was started. */
-export const progressIn: Record<Column, Progress> = {
-  todo: { started: false, completed: false },
-  doing: { started: true, completed: false },
-  done: { completed: true },
-};
+export const columnOf = (task: Pick<Task, 'column' | 'started' | 'completedAt'>, columns: Column[]): string =>
+  task.completedAt !== null ? doneColumn : openColumnOf(task, columns);
 
-export const columnOf = ({ started, completedAt }: Pick<Task, 'started' | 'completedAt'>): Column =>
-  completedAt !== null ? 'done' : started ? 'doing' : 'todo';
-
-/** The task as it will be once this progress is saved. */
-export const withProgress = (task: Task, { started = task.started, completed }: Progress): Task => ({
-  ...task,
-  started,
-  completedAt: completed ? (task.completedAt ?? Date.now()) : null,
-});
+/** The task as it will be once its move to this column is saved. */
+export const inColumn = (task: Task, column: string): Task =>
+  column === doneColumn
+    ? { ...task, completedAt: task.completedAt ?? Date.now() }
+    : { ...task, column, completedAt: null };
 
 /** Open tasks by due date, undated ones last, then completed ones, latest first. */
 export function inOrder(tasks: Task[]): Task[] {

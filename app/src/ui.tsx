@@ -147,10 +147,12 @@ function useFormFocus(layer: HTMLElement) {
 /** Without `onClose`, the person has to choose one of the dialog's own buttons. */
 export function Dialog({
   title,
+  size = 'md',
   onClose,
   children,
 }: {
   title: string;
+  size?: 'md' | 'lg';
   onClose?: () => void;
   children: ReactNode;
 }) {
@@ -167,7 +169,7 @@ export function Dialog({
       closeLabel="Close"
       hideHeader={!onClose}
       closeOnBackdrop={false}
-      size={onClose ? 'md' : 'sm'}
+      size={onClose ? size : 'sm'}
     >
       {!onClose && (
         <h2 id={headingId} ref={nameDialog} tabIndex={-1} className="mb-4 text-lg font-semibold outline-none">

@@ -84,27 +84,36 @@ for (const mode of ['light', 'dark'] as const) {
       await page.keyboard.press('Enter');
       await arrive(page, 'Work');
 
-      await press(page, button(page, 'Add task'));
+      await openDialog(page, button(page, 'Add task to To do'));
       await expect(page.getByRole('form').getByLabel('Title')).toBeFocused();
       await page.keyboard.type('Call');
       await tabTo(page, page.getByLabel('Due date'));
       await page.keyboard.type('01312020');
       await press(page, page.getByRole('form').getByRole('button', { name: 'Add task' }));
       await expect(page.getByText('Due Jan 31, 2020')).toBeVisible();
-      await press(page, button(page, 'Close'));
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await press(page, page.getByRole('checkbox', { name: 'Completed: Call' }), 'Space');
       await expect(page.getByRole('checkbox', { name: 'Completed: Call' })).toBeChecked();
       // The card is in another column now, and the focus went with it.
       await expect(page.getByRole('checkbox', { name: 'Completed: Call' })).toBeFocused();
-      await tabTo(page, page.getByLabel('Column of Call'));
-      await page.keyboard.press('ArrowUp');
-      await expect(page.getByRole('list', { name: 'In progress' }).getByRole('listitem')).toHaveCount(1);
-      await expect(page.getByLabel('Column of Call')).toBeFocused();
 
       await openDialog(page, button(page, 'Edit Call'));
       await type(page, page.getByRole('form').getByLabel('Title'), 'Write');
-      await page.keyboard.press('Enter');
+      await press(page, button(page, 'Bold'));
+      await page.keyboard.type('now');
+      await expect(page.getByLabel('Description')).toHaveValue('**now**');
+      await tabTo(page, page.getByLabel('Column'));
+      await page.keyboard.press('ArrowUp');
+      await press(page, button(page, 'Save'));
       await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByRole('list', { name: 'In progress' }).getByRole('listitem')).toHaveCount(1);
+
+      await openDialog(page, button(page, 'Customize'));
+      await press(page, button(page, 'Add column'));
+      await expect(page.getByRole('textbox', { name: 'Column 3' })).toBeFocused();
+      await page.keyboard.type('Review');
+      await press(page, button(page, 'Save'));
+      await expect(page.getByRole('list', { name: 'Review' })).toBeAttached();
       await openDialog(page, button(page, 'Delete Write'));
       await press(page, button(page, 'Delete for good'));
       await expect(page.getByText('There are no tasks here yet.')).toBeVisible();
@@ -161,7 +170,8 @@ for (const mode of ['light', 'dark'] as const) {
       await type(page, page.getByRole('textbox', { name: 'Name' }), 'Reading');
       await page.keyboard.press('Enter');
       await arrive(page, 'Reading');
-      await press(page, button(page, 'Add bookmark'));
+      await openDialog(page, button(page, 'Add bookmark'));
+      await expect(page.getByLabel('Web address')).toBeFocused();
       await page.keyboard.type('example.com');
       await page.keyboard.press('Enter');
       const opened = page.waitForEvent('popup');

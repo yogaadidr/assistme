@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boardColors, doneColumn } from './types.js';
 
 export const invitationInput = z.object({
   email: z.string().trim().pipe(z.email('Enter a valid email address.').max(254, 'This email address is too long.')),
@@ -16,13 +17,31 @@ export const itemTitle = z.string().trim().min(1, 'Enter a title.').max(120, max
 
 export const accessInput = z.object({ access: z.enum(['view', 'edit']) });
 
-const note = { title: itemTitle, body: z.string().max(100_000, maxLength(100_000)) };
-export const noteInput = z.object({ id, ...note });
-export const notePatch = z.object({ version, ...note }).partial({ title: true, body: true });
+/** The longest cover, as text. Together with the longest note it stays below the database's limit for one document. */
+export const maxCover = 200_000;
+/** Only pictures that cannot hold scripts or point to another site. */
+const cover = z
+  .string()
+  .max(maxCover, 'This picture is too large.')
+  .regex(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z\d+/]+={0,2})?$/, 'Choose a JPEG, PNG or WebP picture.');
 
-/** A todo list or bookmark folder. */
+const note = { title: itemTitle, body: z.string().max(100_000, maxLength(100_000)) };
+export const noteInput = z.object({ id, ...note, cover: cover.optional() });
+export const notePatch = z.object({ version, ...z.object({ ...note, cover }).partial().shape });
+
+/** A new todo board, or a bookmark folder. */
 export const itemInput = z.object({ id, title: itemTitle });
 export const itemPatch = z.object({ version, title: itemTitle });
+
+export const maxColumns = 12;
+const columnId = z.string().regex(/^[\w-]{1,36}$/);
+const columns = z
+  .array(z.object({ id: columnId, name: z.string().trim().min(1, 'Enter a name.').max(50, maxLength(50)) }))
+  .min(2, 'A board needs at least two columns.')
+  .max(maxColumns, `A board can have at most ${maxColumns} columns.`)
+  .refine((all) => new Set(all.map((column) => column.id)).size === all.length, 'Each column can appear only once.')
+  .refine((all) => all.at(-1)?.id === doneColumn, 'The column for completed tasks comes last.');
+export const boardPatch = z.object({ version, ...z.object({ title: itemTitle, color: z.enum(boardColors), columns }).partial().shape });
 
 const entryTitle = z.string().trim().max(200, maxLength(200));
 const description = z.string().max(2000, maxLength(2000));
@@ -33,8 +52,8 @@ const task = {
   /** A date without a time, or empty. */
   dueDate: z.union([z.literal(''), z.iso.date('Enter a valid date.')], 'Enter a valid date.'),
 };
-export const taskInput = z.object({ id, ...task });
-export const taskPatch = z.object({ version, ...z.object({ ...task, started: z.boolean(), completed: z.boolean() }).partial().shape });
+export const taskInput = z.object({ id, ...task, column: columnId.optional() });
+export const taskPatch = z.object({ version, ...z.object({ ...task, column: columnId }).partial().shape });
 
 /** Adds `https://` where no kind of address is given. "example.com:8080" has a port, not a kind. */
 const withPrefix = (address: string) =>

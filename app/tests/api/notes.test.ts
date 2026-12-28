@@ -86,3 +86,36 @@ test('sharing does not count as a change to the text', async () => {
   await ana.call('PUT', `/notes/${id}/access/${budi.uid}`, { access: 'edit' });
   expect((await ana.call('PATCH', `/notes/${id}`, { version: 1, body: 'New' })).status).toBe(200);
 });
+
+test('AC9.5 a cover is kept apart from the list and from searches, and follows access', async () => {
+  const [ana, budi] = [await joined('ana'), await joined('budi')];
+  const id = randomUUID();
+  const cover = 'data:image/jpeg;base64,/9j/4AAQ';
+  expect((await ana.call('POST', '/notes', { id, title: 'Plan', body: '', cover })).body).toMatchObject({ cover });
+  const [listed] = (await ana.call('GET', '/notes')).body;
+  expect(listed).toMatchObject({ hasCover: true });
+  expect(listed).not.toHaveProperty('cover');
+  expect((await ana.call('GET', '/notes/search', undefined, { 'X-Search': 'jpeg' })).body).toEqual([]);
+
+  expect((await budi.call('GET', `/notes/${id}/cover`)).status).toBe(404);
+  await ana.call('PUT', `/notes/${id}/access/${budi.uid}`, { access: 'view' });
+  expect((await budi.call('GET', `/notes/${id}/cover`)).body).toEqual({ cover });
+
+  // Changing only the text keeps the cover.
+  expect((await ana.call('PATCH', `/notes/${id}`, { version: 1, body: 'New' })).body).toMatchObject({ cover });
+  await ana.call('PATCH', `/notes/${id}`, { version: 2, cover: '' });
+  expect((await ana.call('GET', '/notes')).body[0]).not.toHaveProperty('hasCover');
+});
+
+test('AC9.5 only small pictures are taken as a cover', async () => {
+  const ana = await joined('ana');
+  const create = async (cover: string) =>
+    (await ana.call('POST', '/notes', { id: randomUUID(), title: 'x', body: '', cover })).status;
+  expect(await create('https://example.com/track.png')).toBe(400);
+  expect(await create('data:image/svg+xml;base64,PHN2Zz4=')).toBe(400);
+  expect(await create(`data:image/png;base64,${'A'.repeat(200_000)}`)).toBe(400);
+  // The longest cover and text together still fit.
+  const cover = 'data:image/jpeg;base64,'.padEnd(200_000, 'A');
+  const largest = { id: randomUUID(), title: 'x', body: '好'.repeat(100_000), cover };
+  expect((await ana.call('POST', '/notes', largest)).status).toBe(201);
+});

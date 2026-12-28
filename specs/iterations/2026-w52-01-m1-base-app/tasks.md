@@ -202,3 +202,11 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Parallel-safe: no
 - Touches: server/tools/todo.ts, shared/, src/tools/todo/, src/ui.tsx
 - Definition of done: API and browser tests cover moving by dragging, by choosing a column and by keyboard, a failed move, and tasks stored before boards. Dialogs with a form start in their first field.
+
+## T22: Note cards with covers, custom board columns and colors, Markdown editor
+- Status: in-progress (requested by the owner on 2026-12-28; waiting for the owner's review)
+- Satisfies: [AC7.3, AC7.4, AC8.1, AC8.6, AC8.8, AC9.5]
+- Depends on: [T21]
+- Parallel-safe: no
+- Touches: server/, shared/, src/
+- Definition of done: API and browser tests cover columns, colors, covers, adding a task from a column, the formatting buttons and tasks stored before custom columns. Every changed screen passes the accessibility check in both modes and by keyboard.

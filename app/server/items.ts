@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type DocumentData,
   type DocumentReference,
@@ -9,7 +10,7 @@ import {
 import { type Context, Hono } from 'hono';
 import type { z } from 'zod';
 import * as schemas from '../shared/schemas.js';
-import type { Access, Entry, Item, ItemSummary, Level, Match, Person } from '../shared/types.js';
+import type { Access, BoardColor, Entry, Item, ItemSummary, Level, Match, Person } from '../shared/types.js';
 import { type Env, requireGoogle, requireUser } from './auth.js';
 import { ApiError } from './errors.js';
 import { db } from './firebase.js';
@@ -26,14 +27,22 @@ export interface ItemDoc {
   updatedAt: number;
   /** How many entries each page holds. Only for items with entries. */
   pageCounts?: number[];
+  /** Only for notes. */
+  hasCover?: boolean;
+  /** Only for todo boards. */
+  color?: BoardColor;
 }
 
 type Content = Record<string, unknown>;
 
 export interface ItemKind {
   collection: string;
-  /** What a new item holds besides the common part. */
+  /** What a new item holds besides the common part. Also stands in for what older items lack. */
   empty?: Content;
+  /** The fields a search looks through besides the title. */
+  searched?: string[];
+  /** Adds what is stored besides what was sent. */
+  settle?: (sent: Content) => Content;
   input: z.ZodType<{ id: string; title: string }>;
   patch: z.ZodType<{ version: number }>;
   /** For items that hold entries, such as the tasks of a list. */
@@ -88,7 +97,7 @@ export function itemRef(kind: ItemKind, id: string) {
  */
 export function refuseStale(current: Content & { version: number }, started: number, change: Content) {
   if (current.version === started) return;
-  if (Object.entries(change).every(([key, value]) => current[key] === value)) return;
+  if (Object.entries(change).every(([key, value]) => isDeepStrictEqual(current[key], value))) return;
   throw new ApiError(409, 'stale', 'Someone else changed this after you opened it.', { latest: current });
 }
 
@@ -113,6 +122,8 @@ const summary = (id: string, item: ItemDoc, uid: string, people: Map<string, Per
   level: levelOf(item, uid)!,
   owner: people.get(item.ownerId)!,
   updatedAt: item.updatedAt,
+  ...(item.hasCover && { hasCover: true }),
+  ...(item.color && { color: item.color }),
 });
 
 const pageRef = (item: DocumentReference, page: number) => item.collection('pages').doc(String(page));
@@ -133,10 +144,17 @@ async function readPages(refs: DocumentReference[], from: Reader = db): Promise<
 const entriesOf = (pages: Page[]): (Entry & Content)[] =>
   pages.flatMap((page) => Object.entries(page).map(([id, entry]) => ({ id, ...entry })));
 
-/** What an item holds besides the common part. */
+/** What an item itself holds besides the common part. */
+const ownContent = (kind: ItemKind, item: DocumentData): Content =>
+  Object.fromEntries(Object.entries(kind.empty ?? {}).map(([key, empty]) => [key, item[key] ?? empty]));
+
+/** What an item holds besides the common part, with its entries. */
 async function contentOf(kind: ItemKind, doc: DocumentSnapshot): Promise<Content> {
-  if (kind.entries) return { entries: entriesOf(await readPages(pageRefs(doc.ref, doc.data() as ItemDoc))) };
-  return Object.fromEntries(Object.keys(kind.empty ?? {}).map((key) => [key, doc.get(key)]));
+  const item = doc.data() as ItemDoc;
+  return {
+    ...ownContent(kind, item),
+    ...(kind.entries && { entries: entriesOf(await readPages(pageRefs(doc.ref, item))) }),
+  };
 }
 
 async function detail(kind: ItemKind, doc: DocumentSnapshot, uid: string): Promise<Item & Content> {
@@ -160,7 +178,7 @@ export function itemRoutes(kind: ItemKind) {
 
   routes.get('/', async (c) => {
     const { uid } = c.get('user');
-    const docs = await accessibleItems(kind, uid, ['ownerId', 'access', 'title', 'version', 'updatedAt']);
+    const docs = await accessibleItems(kind, uid, ['ownerId', 'access', 'title', 'version', 'updatedAt', 'hasCover', 'color']);
     return c.json(await summaries(docs, uid));
   });
 
@@ -175,7 +193,7 @@ export function itemRoutes(kind: ItemKind) {
       const now = Date.now();
       tx.create(ref, {
         ...kind.empty,
-        ...content,
+        ...(kind.settle?.(content) ?? content),
         ...(kind.entries && { pageCounts: [] }),
         ownerId: uid,
         access: {},
@@ -202,7 +220,7 @@ export function itemRoutes(kind: ItemKind) {
       const { entries = [], ...own } = contents[index] as Content & { entries?: (Entry & Content)[] };
       const found = entries.filter((entry) => has(entry, kind.entries!.searched));
       return [
-        ...(has({ title: item.title, ...own }, ['title', ...Object.keys(own)]) ? [{ item }] : []),
+        ...(has({ title: item.title, ...own }, ['title', ...(kind.searched ?? [])]) ? [{ item }] : []),
         ...found.map((entry) => ({ item, entry })),
       ];
     });
@@ -219,9 +237,8 @@ export function itemRoutes(kind: ItemKind) {
     const { version, ...change } = await readBody(c, kind.patch);
     await db.runTransaction(async (tx) => {
       const item = permit(await tx.get(ref), uid, 'edit');
-      const current = Object.fromEntries(Object.keys(kind.empty ?? {}).map((key) => [key, item[key]]));
-      refuseStale({ title: item.title, version: item.version, ...current }, version, change);
-      tx.update(ref, { ...change, version: item.version + 1, updatedAt: Date.now() });
+      refuseStale({ title: item.title, version: item.version, ...ownContent(kind, item) }, version, change);
+      tx.update(ref, { ...(kind.settle?.(change) ?? change), version: item.version + 1, updatedAt: Date.now() });
     });
     return c.json(await detail(kind, await ref.get(), uid));
   });

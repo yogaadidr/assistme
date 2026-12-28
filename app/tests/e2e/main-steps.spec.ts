@@ -69,18 +69,18 @@ for (const width of [360, 768, 1440]) {
       await page.getByRole('button', { name: 'Create' }).click();
       await arrive(page, longWord);
 
-      await page.getByRole('button', { name: 'Add task' }).click();
       const form = page.getByRole('form', { name: 'Add task' });
       const tasks = page.getByRole('list', { name: /^(To do|In progress|Done)$/ }).getByRole('listitem');
       for (const [title, due] of [['Undated', ''], [`Late ${longWord}`, '2020-01-31']] as const) {
+        await page.getByRole('button', { name: 'Add task to To do' }).click();
         await form.getByLabel('Title').fill(title);
+        await expectNoSidewaysScroll(page);
         await form.getByLabel('Due date').fill(due);
         await form.getByRole('button', { name: 'Add task' }).click();
         await expect(tasks.filter({ hasText: title })).toBeVisible();
-        await expect(form.getByLabel('Title')).toHaveValue('');
+        await expect(form).toHaveCount(0);
       }
       await expectNoSidewaysScroll(page);
-      await form.getByRole('button', { name: 'Close' }).click();
       await expect(tasks).toContainText(['Overdue', 'Undated']);
       await expect(tasks.first()).toContainText('Due Jan 31, 2020');
 
@@ -168,7 +168,7 @@ for (const width of [360, 768, 1440]) {
       await theirs.setViewportSize({ width, height: 740 });
       await theirs.getByRole('region', { name: 'Shared with me' }).getByRole('link', { name: 'Work' }).click();
       await arrive(theirs, 'Work');
-      await theirs.getByRole('button', { name: 'Add task' }).click();
+      await theirs.getByRole('button', { name: 'Add task to To do' }).click();
       await theirs.getByLabel('Title').fill('From Budi');
       await theirs.getByRole('form').getByRole('button', { name: 'Add task' }).click();
       await expect(theirs.getByRole('checkbox', { name: 'Completed: From Budi' })).toBeVisible();

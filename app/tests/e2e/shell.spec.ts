@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createMember, db, expectAccessible, open } from './support.js';
+import { createItem, createMember, db, expectAccessible, open } from './support.js';
 
 for (const width of [360, 1440]) {
   test(`AC5.1 every tool is one step away at ${width} px`, async ({ page }) => {
@@ -50,4 +50,15 @@ test('AC-NFR8 a tool added to the registry appears without changing the others',
   await expect(links).toHaveText(['Home', 'Todo', 'Notes', 'Bookmarks', 'Sample']);
   await links.last().click();
   await expect(page).toHaveURL('/sample');
+});
+
+test('a long screen opens with its title below the header', async ({ page }) => {
+  const ana = await createMember('Ana');
+  for (let count = 0; count < 12; count++) await createItem('notes', ana, `Note ${count}`, { body: '' });
+  await open(page, ana, '/');
+  await page.getByRole('navigation').getByRole('link', { name: 'Notes' }).click();
+  await expect(page.getByRole('main')).toBeFocused();
+  const [header, title] = [page.getByRole('banner'), page.getByRole('heading', { name: 'Notes', level: 1 })];
+  const bottom = (await header.boundingBox())!;
+  expect((await title.boundingBox())!.y).toBeGreaterThanOrEqual(bottom.y + bottom.height);
 });

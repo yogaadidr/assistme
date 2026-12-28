@@ -10,19 +10,18 @@ export function ContainerPage<E extends Entry>({
   item,
   place,
   entryNoun,
-  form,
+  actions,
   children,
 }: {
   item: Container<E>;
   place: ItemPlace;
   entryNoun: string;
-  /** The form that adds an entry. */
-  form: (onClose: () => void) => ReactNode;
+  /** More buttons for someone who can edit. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState<'add' | 'rename'>();
+  const [renaming, setRenaming] = useState(false);
   const count = item.entries.length;
-  const close = () => setOpen(undefined);
   const editable = item.level !== 'view';
   return (
     <Page
@@ -30,9 +29,12 @@ export function ContainerPage<E extends Entry>({
       actions={
         <>
           {editable && (
-            <Button hierarchy="secondary" onClick={() => setOpen('rename')}>
-              Rename
-            </Button>
+            <>
+              {actions}
+              <Button hierarchy="secondary" onClick={() => setRenaming(true)}>
+                Rename
+              </Button>
+            </>
           )}
           <ItemActions
             item={item}
@@ -45,14 +47,9 @@ export function ContainerPage<E extends Entry>({
       {item.level !== 'owner' && (
         <p className="mb-4 text-sm text-content-secondary">Shared by {displayName(item.owner)}</p>
       )}
-      {editable && (
-        <div className="mb-6">
-          {open === 'add' ? form(close) : <Button onClick={() => setOpen('add')}>Add {entryNoun}</Button>}
-        </div>
-      )}
       {count === 0 && <p className="text-content-secondary">There are no {entryNoun}s here yet.</p>}
       {children}
-      {open === 'rename' && <NameDialog place={place} item={item} onClose={close} />}
+      {renaming && <NameDialog place={place} item={item} onClose={() => setRenaming(false)} />}
     </Page>
   );
 }

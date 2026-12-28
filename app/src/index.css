@@ -61,6 +61,13 @@ html[data-theme='dark'] {
     gap: 0.75rem;
     overflow-wrap: anywhere;
   }
+  /* A line break shows as typed, also in descriptions from before they were Markdown. */
+  .markdown p {
+    white-space: pre-line;
+  }
+  .markdown p br {
+    display: none;
+  }
   .markdown :is(h2, h3, h4, h5, h6) {
     font-weight: 600;
     margin-top: 0.5rem;

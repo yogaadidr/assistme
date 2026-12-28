@@ -68,15 +68,15 @@ Access to an item:
 - R6: Each tool separates the user's own items from items shared with them, and shows a helpful empty state when there are none.
 
 ### Todo
-- R7: A member can create, rename and delete todo boards. A new member starts with one board named "My tasks", which behaves like any other.
-- R8: On a board, a task has a title and optionally a description and a due date. It can be added, edited, moved, completed, reopened and deleted. The board has three fixed columns: To do, In progress and Done. New tasks start in To do, and Done holds the completed ones. A task can be moved to any column by dragging it with a mouse, or by choosing the column, which also works by touch and keyboard. Within To do and In progress, tasks are ordered by due date with undated ones last, then by creation time. Done shows the most recently completed first. Open tasks past their due date are marked overdue.
+- R7: A member can create, rename and delete todo boards. A new member starts with one board named "My tasks", which behaves like any other. A board has a color, chosen from a fixed set, and its own columns, which can be added, renamed, reordered and deleted. A new board has To do, In progress and Done. The last column always holds the completed tasks; it can be renamed but not moved or deleted. Tasks of a deleted column move to the first one.
+- R8: On a board, a task has a title and optionally a description and a due date. It can be added, edited, moved, completed, reopened and deleted. A task is added and edited in a dialog. Each column can start a new task, which goes to that column. A task can be moved to any column by dragging it with a mouse, or by choosing the column in its dialog, which also works by touch and keyboard. The description is written in Markdown with formatting buttons and a preview, and shown formatted on the card. Within the open columns, tasks are ordered by due date with undated ones last, then by creation time. The last column shows the most recently completed first. Open tasks past their due date are marked overdue.
 
 ### Notes
-- R9: A member can create, read, edit and delete notes. A note has a title and a body written in Markdown, shown formatted when reading (Q5). Notes are ordered by most recently changed.
+- R9: A member can create, read, edit and delete notes. A note has a title and a body written in Markdown, shown formatted when reading (Q5), with formatting buttons and a preview when writing. It can have a cover picture. Notes are listed as cards with their cover, and are ordered by most recently changed.
 
 ### Bookmarks
 - R10: A member can create, rename and delete bookmark folders.
-- R11: Within a folder, a bookmark has a web address, a title and optionally a description. It can be added, edited, opened and deleted. If no title is given, the site's name taken from the address is used (Q10). Bookmarks are ordered by title.
+- R11: Within a folder, a bookmark has a web address, a title and optionally a description. It can be added, edited, opened and deleted; adding and editing happen in a dialog. If no title is given, the site's name taken from the address is used (Q10). Bookmarks are ordered by title.
 
 ### Across tools
 - R12: Each tool has a search that finds text in everything the user can access in that tool, ignoring upper and lower case.
@@ -110,6 +110,8 @@ Access to an item:
 | Task title, bookmark title | task: yes, bookmark: no | 200 characters |
 | Task or bookmark description | no | 2,000 characters |
 | Note body | no | 100,000 characters |
+| Column name | yes | 50 characters; 2 to 12 columns on a board |
+| Note cover | no | any size, made smaller to about 150 KB before saving |
 | Web address | yes | 2,048 characters |
 
 Spaces at the start and end of titles and addresses are removed before checking.
@@ -144,19 +146,23 @@ Spaces at the start and end of titles and addresses are removed before checking.
 ### Todo
 - AC7.1: Given a new member, when they first open Todo, then a board named "My tasks" exists.
 - AC7.2: Given a member, when they create or rename a board with a valid name, then the new name is shown and is still there after a reload.
-- AC8.1: Given a board the user can edit, when they add a task with only a title, then it appears in To do.
+- AC7.3: Given a board the user can edit, when they add, rename, reorder or delete columns, then the board shows them and is the same after a reload. No task is lost.
+- AC7.4: Given a board the user can edit, when they choose a color, then the board and its entry in the list show it.
+- AC8.1: Given a board the user can edit, when they add a task with only a title from a column, then it appears in that column.
 - AC8.2: Given tasks with and without due dates, some completed, when the board is shown, then the order matches R8.
 - AC8.3: Given an open task due yesterday by the date on the user's device, when the board is shown, then it is marked overdue in words or an icon with a text label, not by color alone; a task due today is not.
 - AC8.4: Given an open task, when the user completes it and then reopens it, then it returns to the column it was in before.
 - AC8.5: Given an empty or too long title, when the user saves, then nothing is saved, the field shows the reason and the typed text remains.
-- AC8.6: Given a board the user can edit, when they drag a task to another column or choose that column on the task, then it is shown there and is still there after a reload. Someone who can only view the board cannot move tasks.
+- AC8.6: Given a board the user can edit, when they drag a task to another column or choose that column in the task's dialog, then it is shown there and is still there after a reload. Someone who can only view the board cannot move tasks.
 - AC8.7: Given a move that cannot be saved, when the save fails, then the task returns to its column and shows the reason.
 
 ### Notes
+- AC8.8: Given a task's dialog, when the user formats the description with the buttons, then the preview and the card show it formatted.
 - AC9.1: Given a member, when they save a note with headings, lists, links and emphasis, then reading it shows them formatted.
 - AC9.2: Given a note containing HTML or script text, when anyone reads it, then nothing runs.
 - AC9.3: Given unsaved changes, when the user tries to leave the note, then they are warned and can stay.
 - AC9.4: Given several notes, when a note is changed, then it moves to the top of its group.
+- AC9.5: Given a note the user can edit, when they choose a JPEG, PNG or WebP picture as its cover, then the note and its card show it, only to people with access. Any other file is refused with the reason.
 
 ### Bookmarks
 - AC10.1: Given a member, when they create or rename a folder with a valid name, then the new name is shown and is still there after a reload.
@@ -206,7 +212,7 @@ NFR6 is covered by AC9.2 and AC11.3. NFR7 is covered by AC-NFR1.
 - Sign-in without Google, open registration, and sharing with people who have no account or by public link
 - Sharing a single task or bookmark, moving entries between items, and passing ownership to someone else
 - Reminders, notifications, recurring tasks, priorities, subtasks and assigning tasks
-- Attachments, images in notes, tags, note folders and version history
+- Attachments, images in the text of notes, tags, note folders and version history
 - Importing or exporting data, browser extensions and page previews for bookmarks
 - Working offline, app store versions, and seeing others' changes without reloading
 - Permanently erasing a user account

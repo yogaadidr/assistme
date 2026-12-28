@@ -3,13 +3,17 @@ import { IconHome, IconUsers } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigation } from 'react-router';
 import { displayName } from '../../shared/types';
-import { tools } from '../tools/registry';
+import { shades } from '../colors';
+import { type Tool, tools } from '../tools/registry';
 import { ConfirmDialog } from '../ui';
 import { leaveWarning, unsaved } from '../unsaved';
 import { useSession } from './session';
 import { chooseTheme, currentTheme } from './theme';
 
-const links = [{ path: '', name: 'Home', icon: IconHome }, ...tools];
+const links: Pick<Tool, 'path' | 'name' | 'icon' | 'color'>[] = [
+  { path: '', name: 'Home', icon: IconHome, color: 'blue' },
+  ...tools,
+];
 
 export function Shell() {
   const { refresh } = useSession();
@@ -41,14 +45,14 @@ export function Shell() {
           aria-label="Tools"
           className="fixed inset-x-0 bottom-0 z-10 flex border-t border-stroke-primary bg-background-primary md:static md:gap-1 md:border-0"
         >
-          {links.map(({ path, name, icon: Icon }) => (
+          {links.map(({ path, name, icon: Icon, color }) => (
             <NavLink
               key={path}
               to={`/${path}`}
               end={path === ''}
               className="flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-3 text-xs text-content-secondary aria-[current=page]:font-semibold aria-[current=page]:text-content-primary aria-[current=page]:underline md:min-h-10 md:flex-row md:text-sm"
             >
-              <Icon size={20} aria-hidden />
+              <Icon size={20} color={shades[color]} aria-hidden />
               {name}
             </NavLink>
           ))}
@@ -60,7 +64,7 @@ export function Shell() {
         ref={main}
         tabIndex={-1}
         aria-busy={loading}
-        className={`mx-auto w-full max-w-4xl flex-1 p-4 pb-24 outline-none md:pb-8 ${loading ? 'opacity-60' : ''}`}
+        className={`mx-auto w-full max-w-7xl flex-1 scroll-mt-14 p-4 pb-24 outline-none md:pb-8 ${loading ? 'opacity-60' : ''}`}
       >
         <Outlet />
       </main>
@@ -100,7 +104,7 @@ function Account() {
           <p className="text-sm wrap-anywhere text-content-secondary">{user.email}</p>
           {user.role === 'admin' && (
             <Link to="/users" className="flex items-center gap-2 underline">
-              <IconUsers size={20} aria-hidden /> User management
+              <IconUsers size={20} color={shades.purple} aria-hidden /> User management
             </Link>
           )}
           <Checkbox

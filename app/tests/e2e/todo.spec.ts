@@ -31,19 +31,22 @@ test('AC6.2 AC7.2 a list is created, renamed and still there after a reload', as
   await expect(page.getByRole('region', { name: 'Mine' }).getByRole('link')).toHaveText(['Office']);
 });
 
-test('AC8.1 AC8.5 tasks are added one after another, and a refused one keeps its text', async ({ page }) => {
+test('AC8.1 AC8.5 a task is added in a dialog to the column it was started from, and a refused one keeps its text', async ({ page }) => {
   const ana = await createMember('Ana');
   await open(page, ana, `/todo/${await createContainer('todoLists', ana, 'Work')}`);
   await expect(page.getByText('There are no tasks here yet.')).toBeVisible();
-  await page.getByRole('button', { name: 'Add task' }).click();
-  const form = page.getByRole('form', { name: 'Add task' });
+  const form = page.getByRole('dialog', { name: 'New task' }).getByRole('form');
+  await page.getByRole('button', { name: 'Add task to In progress' }).click();
+  await expect(form.getByLabel('Column')).toHaveValue('doing');
+  // The dialog finishes opening before the focus settles.
+  await page.waitForTimeout(300);
   await expect(form.getByLabel('Title')).toBeFocused();
   await page.keyboard.type('Call');
   await page.keyboard.press('Enter');
-  await expect(tasks(page)).toHaveCount(1);
-  await expect(form.getByLabel('Title')).toHaveValue('');
-  await expect(form.getByLabel('Title')).toBeFocused();
+  await expect(form).toHaveCount(0);
+  await expect(column(page, 'In progress')).toContainText(['Call']);
 
+  await page.getByRole('button', { name: 'Add task to To do' }).click();
   await form.getByLabel('Description').fill('Keep me');
   await form.getByRole('button', { name: 'Add task' }).click();
   await expect(form.getByText('Enter a title.')).toBeVisible();
@@ -51,16 +54,101 @@ test('AC8.1 AC8.5 tasks are added one after another, and a refused one keeps its
   await form.getByRole('button', { name: 'Add task' }).click();
   await expect(form.getByText('Use at most 200 characters.')).toBeVisible();
   await expect(form.getByLabel('Description')).toHaveValue('Keep me');
-  await expect(tasks(page)).toHaveCount(1);
   await expectAccessible(page);
-
   await form.getByLabel('Title').fill('Write');
   await form.getByLabel('Due date').fill('2030-12-31');
   await form.getByRole('button', { name: 'Add task' }).dblclick();
-  await expect(tasks(page)).toHaveCount(2);
-  await expect(tasks(page).first()).toContainText('Due Dec 31, 2030');
-  await form.getByRole('button', { name: 'Close' }).click();
   await expect(form).toHaveCount(0);
+  await expect(column(page, 'To do')).toHaveCount(1);
+  await expect(column(page, 'To do')).toContainText(['Due Dec 31, 2030']);
+
+  await page.getByRole('button', { name: 'Add task to Done' }).click();
+  await form.getByLabel('Title').fill('Finished');
+  await form.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Completed: Finished' })).toBeChecked();
+});
+
+test('AC8.8 a description is written with Markdown buttons and shown formatted', async ({ page }) => {
+  const ana = await createMember('Ana');
+  await open(page, ana, `/todo/${await createContainer('todoLists', ana, 'Work', [{ title: 'Call', description: 'one\ntwo' }])}`);
+  await page.getByRole('button', { name: 'Edit Call' }).click();
+  const text = page.getByLabel('Description');
+  const use = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await text.press('ControlOrMeta+a');
+  await use('Bulleted list');
+  await expect(text).toHaveValue('- one\n- two');
+  await use('Bulleted list');
+  await expect(text).toHaveValue('one\ntwo');
+  await use('Numbered list');
+  await expect(text).toHaveValue('1. one\n2. two');
+  await text.press('ControlOrMeta+z');
+  await expect(text).toHaveValue('one\ntwo');
+
+  await text.fill('fresh');
+  await text.press('ControlOrMeta+a');
+  await use('Bold');
+  await expect(text).toHaveValue('**fresh**');
+  await use('Italic');
+  await expect(text).toHaveValue('***fresh***');
+  await use('Italic');
+  await use('Bold');
+  await expect(text).toHaveValue('fresh');
+  await use('Bold');
+  await text.press('End');
+  await text.pressSequentially(' ');
+  await use('Link');
+  await page.keyboard.type('https://example.com/shop');
+  await expect(text).toHaveValue('**fresh** [link](https://example.com/shop)');
+  await use('Preview');
+  await expect(page.getByRole('region', { name: 'Preview' }).locator('strong')).toHaveText('fresh');
+  await expectAccessible(page);
+  await use('Save');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(column(page, 'To do').locator('strong')).toHaveText('fresh');
+
+  // A link in a card opens its page, not the task.
+  await page.context().route('https://example.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Site' }));
+  const opened = page.waitForEvent('popup');
+  await column(page, 'To do').getByRole('link', { name: 'link' }).click();
+  await expect((await opened).getByText('Site')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('AC7.3 AC7.4 a board gets its own columns and color', async ({ page }) => {
+  const ana = await createMember('Ana');
+  const id = await createContainer('todoLists', ana, 'Work', [{ title: 'Call', started: true }, { title: 'Write' }]);
+  await open(page, ana, `/todo/${id}`);
+  await page.getByRole('button', { name: 'Customize' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Customize this board' });
+  await dialog.getByRole('radio', { name: 'Red' }).check();
+  await dialog.getByRole('button', { name: 'Delete In progress' }).click();
+  await dialog.getByRole('button', { name: 'Add column' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByText('Enter a name.')).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('textbox', { name: 'Column 2' }).fill('Review');
+  await dialog.getByRole('button', { name: 'Move Review up' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Column 1' })).toHaveValue('Review');
+  await expect(dialog.getByRole('textbox', { name: 'Column 1' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Move Review down' }).click();
+  await dialog.getByRole('textbox', { name: 'Column 3' }).fill('Shipped');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([/^To do/, /^Review/, /^Shipped/]);
+
+  // The task of the deleted column is in the first one now.
+  await expect(column(page, 'To do')).toHaveCount(2);
+  await column(page, 'To do').filter({ hasText: 'Call' }).dragTo(page.getByRole('region', { name: 'Review' }));
+  await column(page, 'To do').filter({ hasText: 'Write' }).dragTo(page.getByRole('region', { name: 'Shipped' }));
+  await expect(page.getByRole('checkbox', { name: 'Completed: Write' })).toBeChecked();
+  await expect.poll(async () => {
+    const stored = (await db.doc(`todoLists/${id}/pages/0`).get()).get('entries') as object;
+    return Object.values(stored).filter((task) => task.version === 2).length;
+  }).toBe(2);
+  await page.reload();
+  await expect(column(page, 'Review')).toContainText(['Call']);
+  await expect(column(page, 'Shipped')).toContainText(['Write']);
+  await expect(page.getByRole('region', { name: 'Review' })).toHaveCSS('border-top-color', 'rgb(239, 68, 68)');
 });
 
 test('AC8.2 AC8.3 AC8.4 order, overdue in words, completing and reopening', async ({ page }) => {
@@ -86,15 +174,19 @@ test('AC8.2 AC8.3 AC8.4 order, overdue in words, completing and reopening', asyn
 
 const column = (page: Page, name: string) => page.getByRole('list', { name, exact: true }).getByRole('listitem');
 
-test('AC8.6 AC8.4 a task moves by dragging or by choosing a column, and stays there', async ({ page }) => {
+test('AC8.6 AC8.4 a task moves by dragging or by choosing a column in its dialog, and stays there', async ({ page }) => {
   const ana = await createMember('Ana');
-  // Stored before boards existed, so without "started".
+  // Stored before boards existed, so without a column.
   const id = await createContainer('todoLists', ana, 'Work', [{ title: 'Call' }, { title: 'Write' }]);
   await open(page, ana, `/todo/${id}`);
   await expect(column(page, 'To do')).toHaveCount(2);
   await column(page, 'To do').filter({ hasText: 'Call' }).dragTo(page.getByRole('region', { name: 'In progress' }));
   await expect(column(page, 'In progress')).toContainText(['Call']);
-  await page.getByLabel('Column of Write').selectOption('Done');
+  // Cards have no list of columns.
+  await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit Write' }).click();
+  await page.getByLabel('Column').selectOption('Done');
+  await page.getByRole('button', { name: 'Save' }).click();
   await expect(column(page, 'Done')).toContainText(['Write']);
   await expect(page.getByRole('checkbox', { name: 'Completed: Write' })).toBeChecked();
 
@@ -103,10 +195,11 @@ test('AC8.6 AC8.4 a task moves by dragging or by choosing a column, and stays th
   await expect(column(page, 'Done')).toHaveCount(2);
   await page.getByRole('checkbox', { name: 'Completed: Call' }).click();
   await expect(column(page, 'In progress')).toContainText(['Call']);
+  // The version shows that all three moves of the first task are saved.
   await expect.poll(async () => {
-    const entries = (await db.doc(`todoLists/${id}/pages/0`).get()).get('entries') as Record<string, { title: string; started?: boolean; completedAt: number | null }>;
-    return Object.values(entries).map(({ title, started, completedAt }) => [title, started, completedAt !== null]).sort();
-  }).toEqual([['Call', true, false], ['Write', false, true]]);
+    const entries = (await db.doc(`todoLists/${id}/pages/0`).get()).get('entries') as Record<string, { title: string; column?: string; completedAt: number | null; version: number }>;
+    return Object.values(entries).map(({ title, column, completedAt, version }) => [title, column ?? null, completedAt !== null, version]).sort();
+  }).toEqual([['Call', 'doing', false, 4], ['Write', null, true, 2]]);
   await page.reload();
   await expect(column(page, 'In progress')).toContainText(['Call']);
   await expect(column(page, 'Done')).toContainText(['Write']);
@@ -122,7 +215,7 @@ test('AC8.7 a move shows at once and goes back with the reason if it is not save
     await held;
     await route.abort();
   });
-  await page.getByLabel('Column of Call').selectOption('Done');
+  await column(page, 'To do').filter({ hasText: 'Call' }).dragTo(page.getByRole('region', { name: 'Done' }));
   await expect(column(page, 'Done')).toContainText(['Call']);
   answer();
   await expect(column(page, 'To do')).toContainText(['Call', 'Write']);
@@ -133,7 +226,7 @@ test('AC8.7 a move shows at once and goes back with the reason if it is not save
   const page0 = db.doc(`todoLists/${id}/pages/0`);
   const entries = Object.entries((await page0.get()).get('entries') as object);
   await page0.set({ entries: Object.fromEntries(entries.map(([key, task]) => [key, { ...task, version: 2 }])) });
-  await page.getByLabel('Column of Call').selectOption('In progress');
+  await column(page, 'To do').filter({ hasText: 'Call' }).dragTo(page.getByRole('region', { name: 'In progress' }));
   await page.getByRole('button', { name: 'Replace it with mine' }).click();
   await expect(column(page, 'In progress')).toContainText(['Call']);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -147,7 +240,7 @@ test('AC8.6 actions right after each other on one task are all saved', async ({ 
     await new Promise((resolve) => setTimeout(resolve, 500));
     await route.continue();
   });
-  await page.getByLabel('Column of Call').selectOption('In progress');
+  await column(page, 'To do').filter({ hasText: 'Call' }).dragTo(page.getByRole('region', { name: 'In progress' }));
   await page.getByRole('checkbox', { name: 'Completed: Call' }).click();
   await expect(column(page, 'Done')).toHaveCount(1);
   await page.getByRole('button', { name: 'Edit Call' }).click();

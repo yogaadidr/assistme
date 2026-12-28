@@ -36,6 +36,10 @@ export interface ItemSummary {
   level: Level;
   owner: Person;
   updatedAt: number;
+  /** The note has a cover picture, which is fetched on its own. */
+  hasCover?: boolean;
+  /** Set once someone picks a color for the board. */
+  color?: BoardColor;
 }
 
 export interface Item extends ItemSummary {
@@ -45,6 +49,8 @@ export interface Item extends ItemSummary {
 
 export interface Note extends Item {
   body: string;
+  /** A small picture as a `data:` address, or empty. */
+  cover: string;
 }
 
 /** Something inside an item. It has the same access as its item. */
@@ -59,10 +65,28 @@ export interface Task extends Entry {
   description: string;
   /** A date such as `2026-12-31`, or empty. */
   dueDate: string;
-  /** Someone is working on it. Missing on tasks from before the board. */
+  /** The open column it is in, or was in before it was completed. */
+  column?: string;
+  /** Stands for the column "doing" on tasks from before boards had their own columns. */
   started?: boolean;
+  /** Set while the task is in the last column. */
   completedAt: number | null;
 }
+
+export interface Column {
+  id: string;
+  name: string;
+}
+
+/** The last column of every board. It holds the completed tasks. */
+export const doneColumn = 'done';
+
+/** What a board has until someone changes its columns. */
+export const defaultColumns: Column[] = [
+  { id: 'todo', name: 'To do' },
+  { id: 'doing', name: 'In progress' },
+  { id: doneColumn, name: 'Done' },
+];
 
 export interface Bookmark extends Entry {
   url: string;
@@ -73,6 +97,14 @@ export interface Bookmark extends Entry {
 /** A todo list or bookmark folder with everything in it. */
 export interface Container<E extends Entry> extends Item {
   entries: E[];
+}
+
+export const boardColors = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'gray'] as const;
+export type BoardColor = (typeof boardColors)[number];
+
+export interface Board extends Container<Task> {
+  color: BoardColor;
+  columns: Column[];
 }
 
 /** A search result: the item itself, or an entry inside it. */

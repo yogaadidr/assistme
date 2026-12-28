@@ -71,8 +71,9 @@ Firestore (Singapore), closed to direct browser access
 
 ### D9: Notes are rendered as Markdown without HTML
 - Context: R9, NFR6.
-- Decision: `react-markdown` with HTML and images turned off. Editing uses a plain text area with Write and Preview tabs.
-- Consequences: images do not show, which matches the spec's scope.
+- Decision: `react-markdown` with HTML and images turned off. Editing uses a plain text area with formatting buttons and Write and Preview tabs, shared by notes and task descriptions. An editor library was not used: those that hide the marks rewrite what was typed, which breaks AC9.2.
+- Covers are made smaller in the browser and stored in the note as a JPEG, so no file storage service is needed. The list only says which notes have one, and each card fetches its own.
+- Consequences: images in the text do not show, which matches the spec's scope.
 
 ### D10: Each tool is one folder and one registry entry
 - Context: NFR8, R5.
@@ -86,15 +87,15 @@ Firestore, in `asia-southeast1` (Singapore), next to the API. **The location can
 |---|---|
 | `users/{uid}` | email, emailLower, name, photoUrl, role (`admin` or `member`), status (`active` or `inactive`), createdAt |
 | `invitations/{emailLower}` | email, invitedBy, createdAt |
-| `todoLists/{id}`, `bookmarkFolders/{id}` | ownerId, access, title, version, pageCounts, createdAt, updatedAt |
-| `todoLists/{id}/pages/{n}` | entries: map of task ID to title, description, dueDate, started, completedAt, createdAt, version |
+| `todoLists/{id}`, `bookmarkFolders/{id}` | ownerId, access, title, version, pageCounts, createdAt, updatedAt; boards also color and columns (ID and name, in order) |
+| `todoLists/{id}/pages/{n}` | entries: map of task ID to title, description, dueDate, column, completedAt, createdAt, version |
 | `bookmarkFolders/{id}/pages/{n}` | entries: map of bookmark ID to url, title, description, createdAt, version |
-| `notes/{id}` | ownerId, access, title, body, version, createdAt, updatedAt |
+| `notes/{id}` | ownerId, access, title, body, cover, hasCover, version, createdAt, updatedAt |
 
 - `access` maps a user ID to `view` or `edit`. "Shared with me" is one query on that user's key. Firestore indexes such keys automatically, so no custom indexes are planned.
 - `pageCounts` holds the number of entries in each page. It gives the total for the delete confirmation.
 - `dueDate` is a plain date (`2026-12-31`) with no time. "Overdue" is worked out on the user's device.
-- A task's column follows from `completedAt` (Done) and `started` (In progress, otherwise To do). Completing keeps `started`, so reopening returns the task to its column. Tasks stored without `started` count as not started, so nothing is migrated. The address and collection keep the name `todo-lists`.
+- A task with `completedAt` is in the last column, whose ID is always `done`. Otherwise it is in `column`, or in the first one if that no longer exists. Completing keeps `column`, so reopening returns the task there. Boards without columns or color get the defaults, and older tasks with `started` instead of `column` are in the column `doing`, so nothing is migrated. The address and collection keep the name `todo-lists`.
 - An item and its pages are deleted together in one transaction.
 - Joining is one transaction: create the user, create "My tasks", remove the invitation. The person in `FIRST_ADMIN_EMAIL` joins as admin without an invitation if they have no account yet.
 - Role and status changes check the number of active admins inside the same transaction, so two admins cannot remove each other at the same moment.
@@ -112,7 +113,8 @@ All addresses start with `/api`. Every request carries `Authorization: Bearer <I
 | `GET /{tool}` | active member | Own and shared items, without note bodies or entries |
 | `POST /{tool}` | active member | Create an item with a browser-made ID |
 | `GET /{tool}/{id}` | owner, editor, viewer | One item with its content |
-| `PATCH /{tool}/{id}` | owner, editor | Change name or note text; needs `version` |
+| `PATCH /{tool}/{id}` | owner, editor | Change name, note text and cover, or a board's color and columns; needs `version` |
+| `GET /notes/{id}/cover` | owner, editor, viewer | The cover of a note |
 | `DELETE /{tool}/{id}` | owner | Delete the item, its entries and all access |
 | `PUT /{tool}/{id}/access/{uid}`, `DELETE /{tool}/{id}/access/{uid}` | owner; a person may delete their own | Share, change or remove access |
 | `POST`, `PATCH`, `DELETE /{tool}/{id}/entries[/{entryId}]` | owner, editor | Tasks and bookmarks; `PATCH` needs `version` |

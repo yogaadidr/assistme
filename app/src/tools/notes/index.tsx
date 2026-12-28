@@ -6,6 +6,7 @@ import { ItemList } from '../../sharing/ItemList';
 import { SearchableItems } from '../../sharing/SearchableItems';
 import { ButtonLink, Page } from '../../ui';
 import type { Tool } from '../registry';
+import { CardCover } from './Cover';
 import { NoteEditor } from './NoteEditor';
 import { NoteView, place } from './NoteView';
 
@@ -16,6 +17,7 @@ export const notes: Tool = {
   name: 'Notes',
   description: 'Text you want to keep and find again.',
   icon: IconNotes,
+  color: 'yellow',
   routes: [
     { index: true, loader: () => api<ItemSummary[]>('GET', '/notes'), element: <Notes /> },
     { path: 'new', element: <NoteEditor /> },
@@ -35,6 +37,7 @@ function Notes() {
           items={items}
           path="notes"
           empty={<p>You have no notes yet. Choose "New note" to write your first one.</p>}
+          cover={(item) => <CardCover note={item} />}
           note={(item) => `Changed ${day.format(item.updatedAt)}`}
         />
       </SearchableItems>

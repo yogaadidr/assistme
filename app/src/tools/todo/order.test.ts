@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { Task } from '../../../shared/types';
-import { columnOf, columns, inOrder, isOverdue, progressIn, withProgress } from './order';
+import { defaultColumns, type Task } from '../../../shared/types';
+import { columnOf, inColumn, inOrder, isOverdue, openColumnOf } from './order';
 
 const task = (id: string, rest: Partial<Task>): Task => ({
   id,
@@ -36,10 +36,18 @@ test('AC8.3 overdue starts the day after the due date, by the local calendar', (
   expect(isOverdue({ ...open, dueDate: '' }, new Date(2026, 2, 10))).toBe(false);
 });
 
-test('AC8.6 each column leads to itself, and tasks from before the board are still to do', () => {
-  expect(columnOf(task('old', {}))).toBe('todo');
-  for (const { id } of columns) expect(columnOf(withProgress(task('any', {}), progressIn[id]))).toBe(id);
-  const completed = withProgress(task('started', { started: true }), { completed: true });
-  expect(columnOf(completed)).toBe('done');
-  expect(columnOf(withProgress(completed, { completed: false }))).toBe('doing');
+test('AC8.6 a task is in the column it was moved to, and returns there after Done', () => {
+  for (const { id } of defaultColumns) expect(columnOf(inColumn(task('any', {}), id), defaultColumns)).toBe(id);
+  const completed = inColumn(task('moved', { column: 'doing' }), 'done');
+  expect(columnOf(completed, defaultColumns)).toBe('done');
+  expect(openColumnOf(completed, defaultColumns)).toBe('doing');
+});
+
+test('AC7.3 tasks from before custom columns, or whose column was deleted, still have a place', () => {
+  expect(columnOf(task('old', {}), defaultColumns)).toBe('todo');
+  expect(columnOf(task('old, started', { started: true }), defaultColumns)).toBe('doing');
+  expect(columnOf(task('old, moved back', { started: true, column: 'todo' }), defaultColumns)).toBe('todo');
+  const columns = [{ id: 'new', name: 'New' }, defaultColumns[2]!];
+  expect(columnOf(task('any', { column: 'doing' }), columns)).toBe('new');
+  expect(columnOf(task('any', { started: true }), columns)).toBe('new');
 });

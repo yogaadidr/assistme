@@ -1,3 +1,4 @@
+import { Button } from '@idds/react';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import type { Bookmark, Container } from '../../../shared/types';
@@ -12,6 +13,9 @@ export const place: ItemPlace = { api: '/bookmark-folders', tool: 'bookmarks', n
 export function Folder() {
   const folder = useLoaderData<Container<Bookmark>>();
   const entries = `${place.api}/${folder.id}/entries`;
+  const editable = folder.level !== 'view';
+  /** The bookmark being edited, or an empty form for a new one. */
+  const [form, setForm] = useState<{ bookmark?: Bookmark }>();
   const sorted = folder.entries.toSorted((a, b) => a.title.localeCompare(b.title, 'en') || a.createdAt - b.createdAt);
   return (
     <ContainerPage
@@ -19,18 +23,20 @@ export function Folder() {
       item={folder}
       place={place}
       entryNoun="bookmark"
-      form={(close) => <BookmarkForm entries={entries} onClose={close} />}
+      actions={<Button onClick={() => setForm({})}>Add bookmark</Button>}
     >
       <ul aria-label="Bookmarks" className="divide-y divide-stroke-primary">
         {sorted.map((bookmark) => (
           <BookmarkRow
             key={bookmark.id}
             bookmark={bookmark}
-            entries={entries}
-            editable={folder.level !== 'view'}
+            address={`${entries}/${bookmark.id}`}
+            editable={editable}
+            onEdit={() => setForm({ bookmark })}
           />
         ))}
       </ul>
+      {form && <BookmarkForm entries={entries} {...form} onClose={() => setForm(undefined)} />}
     </ContainerPage>
   );
 }
@@ -47,11 +53,12 @@ export function SiteLink({ url, title }: Pick<Bookmark, 'url' | 'title'>) {
 
 function BookmarkForm({ entries, bookmark, onClose }: { entries: string; bookmark?: Bookmark; onClose: () => void }) {
   return (
-    <EntryForm<Pick<Bookmark, 'url' | 'title' | 'description'>>
+    <EntryForm<Bookmark, Pick<Bookmark, 'url' | 'title' | 'description'>>
       entries={entries}
       noun="bookmark"
       entry={bookmark}
       start={{ url: '', title: '', description: '' }}
+      read={({ url, title, description }) => ({ url, title, description })}
       onClose={onClose}
     >
       {(field) => (
@@ -65,15 +72,17 @@ function BookmarkForm({ entries, bookmark, onClose }: { entries: string; bookmar
   );
 }
 
-function BookmarkRow({ bookmark, entries, editable }: { bookmark: Bookmark; entries: string; editable: boolean }) {
-  const [editing, setEditing] = useState(false);
-  if (editing) {
-    return (
-      <li className="py-3">
-        <BookmarkForm entries={entries} bookmark={bookmark} onClose={() => setEditing(false)} />
-      </li>
-    );
-  }
+function BookmarkRow({
+  bookmark,
+  address,
+  editable,
+  onEdit,
+}: {
+  bookmark: Bookmark;
+  address: string;
+  editable: boolean;
+  onEdit: () => void;
+}) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-2 py-3">
       <div className="min-w-0 flex-1 basis-60">
@@ -83,10 +92,10 @@ function BookmarkRow({ bookmark, entries, editable }: { bookmark: Bookmark; entr
       </div>
       {editable && (
         <EntryActions
-          address={`${entries}/${bookmark.id}`}
+          address={address}
           title={bookmark.title}
           noun="bookmark"
-          onEdit={() => setEditing(true)}
+          onEdit={onEdit}
         />
       )}
     </li>

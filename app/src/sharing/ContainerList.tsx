@@ -13,10 +13,12 @@ export function ContainerList<E extends Entry>({
   title,
   place,
   show,
+  icon,
 }: {
   title: string;
   place: ItemPlace;
   show: (entry: E) => ReactNode;
+  icon?: (item: ItemSummary) => ReactNode;
 }) {
   const [naming, setNaming] = useState(false);
   const items = useLoaderData<ItemSummary[]>().toSorted((a, b) => a.title.localeCompare(b.title, 'en'));
@@ -26,6 +28,7 @@ export function ContainerList<E extends Entry>({
         <ItemList
           items={items}
           path={place.tool}
+          icon={icon}
           empty={
             <p>
               You have no {place.noun}s yet. Choose "New {place.noun}" to make your first one.

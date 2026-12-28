@@ -1,21 +1,26 @@
-import { Badge } from '@idds/react';
-import { type DragEvent, useLayoutEffect, useRef, useState } from 'react';
+import { Badge, Button } from '@idds/react';
+import { IconPlus } from '@tabler/icons-react';
+import { type DragEvent, type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLoaderData, useRevalidator } from 'react-router';
-import type { Container, Task } from '../../../shared/types';
+import { type Board as BoardData, type Column, doneColumn, type Task } from '../../../shared/types';
 import { ApiError, api } from '../../api';
+import { shades } from '../../colors';
+import { Markdown } from '../../Markdown';
+import { MarkdownEditor } from '../../MarkdownEditor';
 import { ContainerPage } from '../../sharing/ContainerPage';
 import { EntryActions } from '../../sharing/EntryActions';
 import { EntryForm } from '../../sharing/EntryForm';
 import type { ItemPlace } from '../../sharing/ItemActions';
 import { SaveProblem } from '../../sharing/SaveProblem';
-import { Dialog, Select, TextBox, TextInput } from '../../ui';
-import { type Column, columnOf, columns, inOrder, isOverdue, type Progress, progressIn, withProgress } from './order';
+import { Select, TextInput } from '../../ui';
+import { CustomizeDialog } from './CustomizeDialog';
+import { columnOf, inColumn, inOrder, isOverdue, openColumnOf } from './order';
 
 export const place: ItemPlace = { api: '/todo-lists', tool: 'todo', noun: 'board' };
 
 /** A task's latest move to another column. */
 interface Move {
-  progress: Progress;
+  column: string;
   /** The task in its new column while saving, and afterwards as it was last saved. */
   shown: Task;
   saving?: boolean;
@@ -23,12 +28,15 @@ interface Move {
 }
 
 export function Board() {
-  const board = useLoaderData<Container<Task>>();
+  const board = useLoaderData<BoardData>();
+  const { columns } = board;
   const entries = `${place.api}/${board.id}/entries`;
   const editable = board.level !== 'view';
-  const [editing, setEditing] = useState<Task>();
+  /** The task being edited, or the column that gets a new one. */
+  const [form, setForm] = useState<{ task: Task } | { column: string }>();
+  const [customizing, setCustomizing] = useState(false);
   const [dragged, setDragged] = useState<string>();
-  const [over, setOver] = useState<Column>();
+  const [over, setOver] = useState<string>();
   const { moves, move, settled, forget } = useMoves(entries);
 
   const tasks = inOrder(
@@ -44,7 +52,7 @@ export function Board() {
     setOver(undefined);
   };
   /** Only cards of this board can be dropped. */
-  const dropZone = (column: Column) => ({
+  const dropZone = (column: string) => ({
     onDragOver: (event: DragEvent) => {
       if (!dragged) return;
       event.preventDefault();
@@ -58,7 +66,7 @@ export function Board() {
       if (!task) return;
       event.preventDefault();
       endDrag();
-      if (columnOf(task) !== column) move(task, progressIn[column]);
+      if (columnOf(task, columns) !== column) move(task, column);
     },
   });
 
@@ -68,20 +76,25 @@ export function Board() {
       item={board}
       place={place}
       entryNoun="task"
-      form={(close) => <TaskForm entries={entries} onClose={close} />}
+      actions={
+        <Button hierarchy="secondary" onClick={() => setCustomizing(true)}>
+          Customize
+        </Button>
+      }
     >
-      <div className="mt-4 grid items-stretch gap-4 md:grid-cols-3">
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-stretch gap-4">
         {columns.map(({ id, name }) => {
-          const inside = tasks.filter((task) => columnOf(task) === id);
+          const inside = tasks.filter((task) => columnOf(task, columns) === id);
           return (
             <section
               key={id}
               aria-label={name}
-              className={`min-w-0 rounded-lg border p-3 ${over === id ? 'border-content-primary' : 'border-stroke-primary'}`}
+              className={`flex min-w-0 flex-col rounded-lg border p-3 ${over === id ? 'border-content-primary' : 'border-stroke-primary'}`}
+              style={{ borderTop: `4px solid ${shades[board.color]}` }}
               {...dropZone(id)}
             >
-              <h2 className="mb-3 flex items-center justify-between font-semibold">
-                {name}
+              <h2 className="mb-3 flex items-center justify-between gap-2 font-semibold">
+                <span className="min-w-0 wrap-anywhere">{name}</span>
                 <span className="text-sm font-normal text-content-secondary">{inside.length}</span>
               </h2>
               <ul aria-label={name} className="flex flex-col gap-3">
@@ -92,24 +105,37 @@ export function Board() {
                     address={`${entries}/${task.id}`}
                     editable={editable}
                     problem={moves[task.id]?.error}
-                    onMove={(progress, control) => move(task, progress, control)}
-                    onReplace={(latest) => move(latest, moves[task.id]!.progress)}
+                    onToggle={(control) =>
+                      move(task, task.completedAt === null ? doneColumn : openColumnOf(task, columns), control)
+                    }
+                    onReplace={(latest) => move(latest, moves[task.id]!.column)}
                     onLoad={() => forget(task.id)}
-                    onEdit={() => void settled(task).then(setEditing)}
+                    onEdit={() => void settled(task).then((latest) => setForm({ task: latest }))}
                     onDragStart={() => setDragged(task.id)}
                     onDragEnd={endDrag}
                   />
                 ))}
               </ul>
+              {editable && (
+                <button
+                  type="button"
+                  aria-label={`Add task to ${name}`}
+                  onClick={() => setForm({ column: id })}
+                  className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-sm text-content-secondary hover:bg-background-secondary"
+                >
+                  <IconPlus size={18} aria-hidden /> Add task
+                </button>
+              )}
             </section>
           );
         })}
       </div>
-      {editing && (
+      {form && (
         // Outside the columns, so typed text survives when a colleague moves the task meanwhile.
-        <Dialog title="Edit task" onClose={() => setEditing(undefined)}>
-          <TaskForm entries={entries} task={editing} onClose={() => setEditing(undefined)} />
-        </Dialog>
+        <TaskForm entries={entries} columns={columns} {...form} onClose={() => setForm(undefined)} />
+      )}
+      {customizing && (
+        <CustomizeDialog board={board} address={`${place.api}/${board.id}`} onClose={() => setCustomizing(false)} />
       )}
     </ContainerPage>
   );
@@ -121,7 +147,7 @@ export function Board() {
  */
 function useMoves(entries: string) {
   const [moves, setMoves] = useState<Record<string, Move>>({});
-  const saving = useRef(new Map<string, { next?: Progress; result: Promise<Task> }>());
+  const saving = useRef(new Map<string, { waiting: string[]; result: Promise<Task> }>());
   const control = useRef<string>(undefined);
   const { revalidate } = useRevalidator();
 
@@ -132,33 +158,32 @@ function useMoves(entries: string) {
 
   const set = (id: string, move: Move) => setMoves((current) => ({ ...current, [id]: move }));
 
-  function move(task: Task, progress: Progress, usedControl?: string) {
+  function move(task: Task, column: string, usedControl?: string) {
     control.current = usedControl;
-    set(task.id, { progress, shown: withProgress(task, progress), saving: true });
+    set(task.id, { column, shown: inColumn(task, column), saving: true });
     const running = saving.current.get(task.id);
-    if (running) running.next = { ...running.next, ...progress };
-    else saving.current.set(task.id, { next: progress, result: save(task) });
+    if (running) running.waiting.push(column);
+    else saving.current.set(task.id, { waiting: [column], result: save(task) });
   }
 
   /** Saves until nothing is waiting, and answers with the task as it was last saved. */
   async function save(task: Task): Promise<Task> {
     const { id } = task;
     let saved = task;
-    let sending: Progress = { completed: task.completedAt !== null };
+    let sending = '';
     // The first move is noted right after this starts.
     await Promise.resolve();
-    const own = saving.current.get(id)!;
+    const { waiting } = saving.current.get(id)!;
     try {
-      while (own.next) {
-        sending = own.next;
-        own.next = undefined;
-        saved = await api<Task>('PATCH', `${entries}/${id}`, { version: saved.version, ...sending });
-        if (!own.next) await revalidate();
+      while (waiting.length > 0) {
+        sending = waiting.shift()!;
+        saved = await api<Task>('PATCH', `${entries}/${id}`, { version: saved.version, column: sending });
+        if (waiting.length === 0) await revalidate();
       }
-      set(id, { progress: sending, shown: saved });
+      set(id, { column: sending, shown: saved });
     } catch (error) {
       const known = error instanceof ApiError;
-      set(id, { progress: { ...sending, ...own.next }, shown: saved, error: known ? error : undefined });
+      set(id, { column: waiting.at(-1) ?? sending, shown: saved, error: known ? error : undefined });
       if (!known) throw error;
     } finally {
       saving.current.delete(id);
@@ -177,22 +202,61 @@ function useMoves(entries: string) {
   return { moves, move, settled, forget };
 }
 
-function TaskForm({ entries, task, onClose }: { entries: string; task?: Task; onClose: () => void }) {
+type TaskValues = Pick<Task, 'title' | 'description' | 'dueDate'> & { column: string };
+
+function TaskForm({
+  entries,
+  columns,
+  task,
+  column = columns[0]!.id,
+  onClose,
+}: {
+  entries: string;
+  columns: Column[];
+  task?: Task;
+  /** Where a new task goes. */
+  column?: string;
+  onClose: () => void;
+}) {
   return (
-    <EntryForm<Pick<Task, 'title' | 'description' | 'dueDate'>>
+    <EntryForm<Task, TaskValues>
       entries={entries}
       noun="task"
       entry={task}
-      start={{ title: '', description: '', dueDate: '' }}
+      start={{ title: '', description: '', dueDate: '', column }}
+      read={(task) => ({
+        title: task.title,
+        description: task.description,
+        dueDate: task.dueDate,
+        column: columnOf(task, columns),
+      })}
       onClose={onClose}
     >
-      {(field) => (
-        <>
-          <TextInput label="Title" required {...field('title')} />
-          <TextBox label="Description" minRows={3} {...field('description')} />
-          <TextInput label="Due date" type="date" {...field('dueDate')} />
-        </>
-      )}
+      {(field) => {
+        const { onChange, error: _, ...chosen } = field('column');
+        return (
+          <>
+            <TextInput label="Title" required {...field('title')} />
+            <MarkdownEditor label="Description" minRows={6} {...field('description')} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextInput label="Due date" type="date" {...field('dueDate')} />
+              {/* Dragging needs a mouse. This also works by touch and keyboard. */}
+              <div className="flex flex-col gap-1">
+                <span aria-hidden className="text-sm">
+                  Column
+                </span>
+                <Select label="Column" {...chosen} onChange={(event) => onChange(event.target.value)}>
+                  {columns.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+          </>
+        );
+      }}
     </EntryForm>
   );
 }
@@ -205,7 +269,7 @@ function TaskCard({
   address,
   editable,
   problem,
-  onMove,
+  onToggle,
   onReplace,
   onLoad,
   onEdit,
@@ -217,7 +281,7 @@ function TaskCard({
   editable: boolean;
   problem?: ApiError;
   /** `control` is the ID of what the person used, which keeps the focus. */
-  onMove: (progress: Progress, control: string) => void;
+  onToggle: (control: string) => void;
   onReplace: (latest: Task) => void;
   onLoad: () => void;
   onEdit: () => void;
@@ -225,6 +289,8 @@ function TaskCard({
   onDragEnd: () => void;
 }) {
   const done = task.completedAt !== null;
+  // Links in the description open their own page instead.
+  const open = (event: MouseEvent) => (event.target as Element).closest('a') || onEdit();
   return (
     <li
       draggable={editable}
@@ -245,13 +311,15 @@ function TaskCard({
           aria-label={`Completed: ${task.title}`}
           checked={done}
           disabled={!editable}
-          onChange={(event) => onMove({ completed: !done }, event.target.id)}
+          onChange={(event) => onToggle(event.target.id)}
         />
         {/* A shortcut for the mouse. The Edit button does the same for everyone. */}
-        <div className={`min-w-0 flex-1 ${editable ? 'cursor-pointer' : ''}`} onClick={editable ? onEdit : undefined}>
+        <div className={`min-w-0 flex-1 ${editable ? 'cursor-pointer' : ''}`} onClick={editable ? open : undefined}>
           <p className={`wrap-anywhere ${done ? 'text-content-secondary line-through' : 'font-medium'}`}>{task.title}</p>
           {task.description && (
-            <p className="text-sm wrap-anywhere whitespace-pre-wrap text-content-secondary">{task.description}</p>
+            <div className="text-sm text-content-secondary">
+              <Markdown>{task.description}</Markdown>
+            </div>
           )}
           {task.dueDate && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-content-secondary">
@@ -262,20 +330,7 @@ function TaskCard({
         </div>
       </div>
       {editable && (
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Dragging needs a mouse. This also works by touch and keyboard. */}
-          <Select
-            id={`column-${task.id}`}
-            label={`Column of ${task.title}`}
-            value={columnOf(task)}
-            onChange={(event) => onMove(progressIn[event.target.value as Column], event.target.id)}
-          >
-            {columns.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
+        <div className="flex justify-end">
           <EntryActions address={address} title={task.title} noun="task" onEdit={onEdit} />
         </div>
       )}

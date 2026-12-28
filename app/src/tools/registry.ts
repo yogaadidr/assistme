@@ -1,5 +1,6 @@
-import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
+import type { BoardColor } from '../../shared/types';
+import type { Icon } from '../colors';
 import { bookmarks } from './bookmarks';
 import { notes } from './notes';
 import { todo } from './todo';
@@ -9,7 +10,9 @@ export interface Tool {
   path: string;
   name: string;
   description: string;
-  icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+  icon: Icon;
+  /** The color of its icon. */
+  color: BoardColor;
   /** Screens below the tool's address. */
   routes: RouteObject[];
 }

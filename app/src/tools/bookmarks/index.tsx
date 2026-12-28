@@ -10,6 +10,7 @@ export const bookmarks: Tool = {
   name: 'Bookmarks',
   description: 'Links, organized in folders.',
   icon: IconBookmarks,
+  color: 'pink',
   routes: [
     {
       index: true,

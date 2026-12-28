@@ -154,3 +154,47 @@ test('when the session ends while typing, signing in again continues the save', 
   await useGoogleWindow(page, 'Continue with Google', ana.email, ana.name);
   await expect(page.getByRole('heading', { name: 'Kept' })).toBeVisible();
 });
+
+test('AC9.5 a note gets a cover, which its card shows', async ({ page }) => {
+  const ana = await createMember('Ana');
+  await createItem('notes', ana, 'Plain', { body: '', updatedAt: 1 });
+  await open(page, ana, '/notes/new');
+  await page.getByLabel('Title').fill('Trip');
+  const file = page.locator('input[type=file]');
+  await file.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('nope') });
+  await expect(page.getByRole('alert')).toContainText('could not be read');
+  // Noise barely compresses, so this picture has to be made smaller.
+  const large = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1600;
+    const context = canvas.getContext('2d')!;
+    const noise = context.createImageData(1600, 1600);
+    for (let start = 0; start < noise.data.length; start += 65_536) {
+      crypto.getRandomValues(noise.data.subarray(start, start + 65_536));
+    }
+    context.putImageData(noise, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await file.setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.from(large, 'base64') });
+  await expect(page.getByRole('img', { name: 'Cover of this note' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Trip', level: 1 })).toBeVisible();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Notes' }).click();
+  const cards = page.getByRole('region', { name: 'Mine' }).getByRole('link');
+  await expect(cards).toContainText(['Trip', 'Plain']);
+  await expect(cards.first().locator('img')).toHaveAttribute('src', /^data:image\/jpeg/);
+  await expect(cards.last().locator('img')).toHaveCount(0);
+  const [first, second] = [await cards.first().boundingBox(), await cards.last().boundingBox()];
+  expect(first!.y).toBe(second!.y);
+  await expectAccessible(page);
+
+  await cards.first().click();
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Remove cover' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Trip', level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').locator('img')).toHaveCount(0);
+});

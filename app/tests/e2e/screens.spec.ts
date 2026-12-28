@@ -155,13 +155,13 @@ for (const mode of ['light', 'dark'] as const) {
         await page.goto(`/${path}/${mine}`);
         await expect(page.getByRole('button', { name: 'Edit Finished' })).toBeVisible();
         await check(page);
-        await page.getByRole('button', { name: `Add ${entryNoun}` }).click();
+        await page.getByRole('button', { name: `Add ${entryNoun}` }).first().click();
         await page.getByLabel('Title').fill('a'.repeat(201));
         await page.getByLabel('Description').fill('a'.repeat(2001));
         await page.getByRole('form').getByRole('button', { name: `Add ${entryNoun}` }).click();
         await expect(page.getByText('Use at most 200 characters.')).toBeVisible();
         await check(page);
-        await page.getByRole('form').getByRole('button', { name: 'Close' }).click();
+        await page.getByRole('form').getByRole('button', { name: 'Cancel' }).click();
         await page.getByRole('button', { name: 'Edit Finished' }).click();
         await expect(page.getByRole('form', { name: `Edit ${entryNoun}` })).toBeVisible();
         await check(page);
@@ -169,6 +169,11 @@ for (const mode of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Delete Finished' }).click();
         await check(page);
         await page.getByRole('button', { name: 'Cancel' }).click();
+        if (path === 'todo') {
+          await page.getByRole('button', { name: 'Customize' }).click();
+          await check(page);
+          await page.getByRole('button', { name: 'Cancel' }).click();
+        }
         await page.getByRole('button', { name: 'Rename' }).click();
         await check(page);
         await page.getByRole('button', { name: 'Cancel' }).click();
