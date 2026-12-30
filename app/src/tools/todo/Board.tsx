@@ -12,7 +12,7 @@ import { EntryActions } from '../../sharing/EntryActions';
 import { EntryForm } from '../../sharing/EntryForm';
 import type { ItemPlace } from '../../sharing/ItemActions';
 import { SaveProblem } from '../../sharing/SaveProblem';
-import { Select, TextInput } from '../../ui';
+import { SelectField, TextInput } from '../../ui';
 import { CustomizeDialog } from './CustomizeDialog';
 import { columnOf, inColumn, inOrder, isOverdue, openColumnOf } from './order';
 
@@ -232,31 +232,23 @@ function TaskForm({
       })}
       onClose={onClose}
     >
-      {(field) => {
-        const { onChange, error: _, ...chosen } = field('column');
-        return (
-          <>
-            <TextInput label="Title" required {...field('title')} />
-            <MarkdownEditor label="Description" minRows={6} {...field('description')} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextInput label="Due date" type="date" {...field('dueDate')} />
-              {/* Dragging needs a mouse. This also works by touch and keyboard. */}
-              <div className="flex flex-col gap-1">
-                <span aria-hidden className="text-sm">
-                  Column
-                </span>
-                <Select label="Column" {...chosen} onChange={(event) => onChange(event.target.value)}>
-                  {columns.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-          </>
-        );
-      }}
+      {(field) => (
+        <>
+          <TextInput label="Title" required {...field('title')} />
+          <MarkdownEditor label="Description" minRows={6} {...field('description')} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextInput label="Due date" type="date" {...field('dueDate')} />
+            {/* Dragging needs a mouse. This also works by touch and keyboard. */}
+            <SelectField label="Column" {...field('column')}>
+              {columns.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        </>
+      )}
     </EntryForm>
   );
 }

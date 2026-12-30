@@ -8,9 +8,10 @@ export const bookmarkRoutes = itemRoutes({
   entries: {
     input: bookmarkInput,
     patch: bookmarkPatch,
+    covers: true,
     searched: ['title', 'description', 'url'],
     settle: (sent, current) =>
-      sent.title === '' ? { ...sent, title: siteName((sent.url ?? current?.url) as string) } : sent,
+      sent.title === '' ? { ...sent, title: siteName((sent.url ?? current?.url) as string) } : { ...sent },
   },
 });
 

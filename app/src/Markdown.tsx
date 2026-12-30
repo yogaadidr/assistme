@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 const components: Components = {
   // The screen's title is the first-level heading, so a note's headings start one level lower.
@@ -12,6 +13,9 @@ const components: Components = {
       {children}
     </a>
   ),
+  input: ({ checked }) => (
+    <input type="checkbox" checked={checked} disabled aria-label={checked ? 'Done' : 'Not done'} />
+  ),
   // Pictures would load from other sites as soon as a note is opened.
   img: ({ alt }) => <>{alt}</>,
 };
@@ -20,7 +24,7 @@ const components: Components = {
 export function Markdown({ children }: { children: string }) {
   return (
     <div className="markdown">
-      <ReactMarkdown components={components}>{children}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{children}</ReactMarkdown>
     </div>
   );
 }

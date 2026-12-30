@@ -1,28 +1,40 @@
 import { Button } from '@idds/react';
-import { IconNotes } from '@tabler/icons-react';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
-import { maxCover } from '../../../shared/schemas';
-import type { ItemSummary } from '../../../shared/types';
-import { api } from '../../api';
-import { IconTile } from '../../colors';
-import { ErrorNote } from '../../ui';
+import { maxCover } from '../shared/schemas';
+import type { BoardColor } from '../shared/types';
+import { api } from './api';
+import { type Icon, IconTile } from './colors';
+import { ErrorNote } from './ui';
 
-/** The top of a note's card. Covers are decoration, so they have no text of their own. */
-export function CardCover({ note: { id, version, hasCover } }: { note: ItemSummary }) {
+/** The top of a card. Covers are decoration, so they have no text of their own. */
+export function CardCover({
+  address,
+  version,
+  icon,
+  color,
+}: {
+  /** Where the API has the cover, if there is one. */
+  address?: string;
+  /** Changes whenever the cover may have changed. */
+  version: number;
+  /** Shown without a cover. */
+  icon: Icon;
+  color: BoardColor;
+}) {
   const [cover, setCover] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
   // Each cover loads only once its card comes near the screen.
   useEffect(() => {
     setCover('');
-    if (!hasCover) return;
+    if (!address) return;
     let current = true;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         observer.disconnect();
         // Without its cover, the card still works.
-        api<{ cover: string }>('GET', `/notes/${id}/cover`).then((loaded) => current && setCover(loaded.cover), () => {});
+        api<{ cover: string }>('GET', address).then((loaded) => current && setCover(loaded.cover), () => {});
       },
       { rootMargin: '200px' },
     );
@@ -31,16 +43,16 @@ export function CardCover({ note: { id, version, hasCover } }: { note: ItemSumma
       current = false;
       observer.disconnect();
     };
-  }, [id, version, hasCover]);
+  }, [address, version]);
 
   return (
     <div ref={box} className="flex aspect-video items-center justify-center bg-background-secondary">
-      {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <IconTile icon={IconNotes} color="yellow" />}
+      {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <IconTile icon={icon} color={color} />}
     </div>
   );
 }
 
-/** Chooses, replaces or removes a note's cover. */
+/** Chooses, replaces or removes a cover. */
 export function CoverField({ cover, onChange, error }: { cover: string; onChange: (cover: string) => void; error?: string }) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,7 +77,7 @@ export function CoverField({ cover, onChange, error }: { cover: string; onChange
   const shown = problem || error;
   return (
     <div role="group" aria-label="Cover" className="flex flex-col gap-2">
-      {cover && <img src={cover} alt="Cover of this note" className="max-h-60 w-full rounded-lg object-cover" />}
+      {cover && <img src={cover} alt="Cover picture" className="max-h-60 w-full rounded-lg object-cover" />}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" hierarchy="secondary" disabled={busy} onClick={() => input.current?.click()}>
           {cover ? 'Change cover' : 'Add cover'}
@@ -82,7 +94,7 @@ export function CoverField({ cover, onChange, error }: { cover: string; onChange
   );
 }
 
-/** Makes a picture small enough to store with the note. Drawing it anew also drops its place and camera details. */
+/** Makes a picture small enough to store as text. Drawing it anew also drops its place and camera details. */
 async function shrink(file: File): Promise<string> {
   const picture = await createImageBitmap(file);
   try {

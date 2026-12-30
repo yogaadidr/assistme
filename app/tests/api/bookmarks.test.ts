@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
+import { db } from '../../server/firebase.js';
 import { clearBeforeEach, joined } from './support.js';
 
 clearBeforeEach();
@@ -66,4 +67,98 @@ test('limits are checked, counting the added prefix, and the same address may be
     title: 'Use at most 200 characters.',
     description: 'Use at most 2,000 characters.',
   });
+});
+
+test('AC11.5 a cover is stored beside its bookmark, follows access and is deleted with it', async () => {
+  const [ana, budi] = [await joined('ana'), await joined('budi')];
+  const folder = randomUUID();
+  const path = `/bookmark-folders/${folder}`;
+  await ana.call('POST', '/bookmark-folders', { id: folder, title: 'Reading' });
+  const cover = 'data:image/jpeg;base64,/9j/4AAQ';
+  const add = async (rest: object) => {
+    const id = randomUUID();
+    const sent = { id, url: 'https://example.com', title: '', description: '', ...rest };
+    return { id, reply: await ana.call('POST', `${path}/entries`, sent) };
+  };
+  const covers = async () => (await db.collection(`bookmarkFolders/${folder}/covers`).get()).size;
+
+  const { id, reply } = await add({ cover });
+  expect(reply.body).toMatchObject({ hasCover: true });
+  expect(reply.body).not.toHaveProperty('cover');
+  expect((await ana.call('GET', path)).body.entries[0]).not.toHaveProperty('cover');
+  const entry = `${path}/entries/${id}`;
+  expect((await budi.call('GET', `${entry}/cover`)).status).toBe(404);
+  await ana.call('PUT', `${path}/access/${budi.uid}`, { access: 'view' });
+  expect((await budi.call('GET', `${entry}/cover`)).body).toEqual({ cover });
+  expect((await add({ cover: 'https://example.com/track.png' })).reply.status).toBe(400);
+
+  // Changing only the text keeps the cover, and another cover from an old version is a conflict.
+  expect((await ana.call('PATCH', entry, { version: 1, title: 'New' })).body).toMatchObject({ hasCover: true });
+  const other = 'data:image/jpeg;base64,AAAA';
+  expect(await ana.call('PATCH', entry, { version: 1, cover: other })).toMatchObject({
+    status: 409,
+    body: { latest: { cover, title: 'New' } },
+  });
+  expect((await ana.call('PATCH', entry, { version: 2, cover: other })).status).toBe(200);
+  expect((await ana.call('PATCH', entry, { version: 2, cover: other })).status).toBe(200);
+  expect((await ana.call('GET', `${entry}/cover`)).body).toEqual({ cover: other });
+  expect((await ana.call('PATCH', entry, { version: 4, cover: '' })).body).toMatchObject({ hasCover: false });
+  expect(await covers()).toBe(0);
+
+  const second = await add({ cover });
+  await add({ cover });
+  expect(await covers()).toBe(2);
+  await ana.call('DELETE', `${path}/entries/${second.id}`);
+  expect(await covers()).toBe(1);
+  await ana.call('DELETE', path);
+  expect(await covers()).toBe(0);
+});
+
+test('AC11.6 a bookmark moves with its cover, only between folders the person can edit', async () => {
+  const [ana, budi] = [await joined('ana'), await joined('budi')];
+  const make = async (owner: typeof ana, title: string) => {
+    const id = randomUUID();
+    await owner.call('POST', '/bookmark-folders', { id, title });
+    return id;
+  };
+  const [from, to, theirs] = [await make(ana, 'From'), await make(ana, 'To'), await make(budi, 'Theirs')];
+  const cover = 'data:image/jpeg;base64,/9j/4AAQ';
+  const id = randomUUID();
+  const path = (folder: string) => `/bookmark-folders/${folder}/entries/${id}`;
+  const sent = { id, url: 'https://example.com', title: 'Site', description: '', cover };
+  const { createdAt } = (await ana.call('POST', `/bookmark-folders/${from}/entries`, sent)).body;
+  const inside = async (folder: string) => (await ana.call('GET', `/bookmark-folders/${folder}`)).body.entries;
+  const stored = async (folder: string) => {
+    const ref = db.doc(`bookmarkFolders/${folder}`);
+    return { counts: (await ref.get()).get('pageCounts'), covers: (await ref.collection('covers').get()).size };
+  };
+
+  // No access, only viewing, and a folder that does not exist: nothing moves.
+  expect((await ana.call('PATCH', path(from), { version: 1, folder: theirs })).status).toBe(404);
+  await budi.call('PUT', `/bookmark-folders/${theirs}/access/${ana.uid}`, { access: 'view' });
+  expect((await ana.call('PATCH', path(from), { version: 1, folder: theirs })).status).toBe(403);
+  expect((await ana.call('PATCH', path(from), { version: 1, folder: randomUUID() })).status).toBe(404);
+  await ana.call('PUT', `/bookmark-folders/${from}/access/${budi.uid}`, { access: 'view' });
+  expect((await budi.call('PATCH', path(from), { version: 1, folder: theirs })).status).toBe(403);
+  expect(await stored(from)).toEqual({ counts: [1], covers: 1 });
+
+  // The changed text goes along, and sending it again changes nothing.
+  for (let time = 0; time < 2; time++) {
+    const reply = await ana.call('PATCH', path(from), { version: 1, title: 'New', folder: to });
+    expect(reply).toMatchObject({ status: 200, body: { id, title: 'New', version: 2, createdAt, hasCover: true } });
+  }
+  expect(await inside(from)).toEqual([]);
+  expect(await inside(to)).toMatchObject([{ id, title: 'New' }]);
+  expect(await stored(from)).toEqual({ counts: [0], covers: 0 });
+  expect(await stored(to)).toEqual({ counts: [1], covers: 1 });
+  expect((await ana.call('GET', `${path(to)}/cover`)).body).toEqual({ cover });
+
+  // A save from an old version does not move it, and the folder it is in is no move.
+  expect((await ana.call('PATCH', path(to), { version: 1, title: 'Old', folder: from })).status).toBe(409);
+  expect((await ana.call('PATCH', path(to), { version: 2, folder: to })).status).toBe(200);
+  // It can go to someone else's folder that the person can edit, without its cover here.
+  await budi.call('PUT', `/bookmark-folders/${theirs}/access/${ana.uid}`, { access: 'edit' });
+  expect((await ana.call('PATCH', path(to), { version: 3, cover: '', folder: theirs })).body.hasCover).toBe(false);
+  expect(await stored(to)).toEqual({ counts: [0], covers: 0 });
+  expect(await stored(theirs)).toEqual({ counts: [1], covers: 0 });
 });

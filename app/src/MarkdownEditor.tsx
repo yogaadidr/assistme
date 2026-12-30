@@ -1,17 +1,20 @@
 import { Button } from '@idds/react';
 import {
   IconBold,
+  IconCheckbox,
   IconCode,
   IconHeading,
   IconItalic,
   IconLink,
   IconList,
   IconListNumbers,
+  IconMinus,
   IconQuote,
+  IconStrikethrough,
+  IconTable,
 } from '@tabler/icons-react';
-import { useState } from 'react';
-import { Markdown } from './Markdown';
-import { ErrorNote, TextBox } from './ui';
+import { lazy, Suspense, useState } from 'react';
+import { ErrorNote, Loading, TextBox } from './ui';
 
 /** Replaces the text between `from` and `to`, then selects a part, counted from `from`. */
 interface Edit {
@@ -57,18 +60,55 @@ const link: Tool = (value, start, end) => {
   return { from: start, to: end, text: `[${name}](${address})`, select: [at, at + address.length] };
 };
 
+/** Puts a part on lines of its own. */
+const block =
+  (part: string): Tool =>
+  (value, _, end) => {
+    const text = `${end === 0 || value.slice(0, end).endsWith('\n\n') ? '' : '\n\n'}${part}\n\n`;
+    return { from: end, to: end, text, select: [text.length, text.length] };
+  };
+
 const tools = [
   { name: 'Heading', icon: IconHeading, tool: before(() => '## ', /^#{1,6} /) },
   { name: 'Bold', icon: IconBold, tool: around('**') },
   { name: 'Italic', icon: IconItalic, tool: around('*') },
+  { name: 'Strikethrough', icon: IconStrikethrough, tool: around('~~') },
   { name: 'Bulleted list', icon: IconList, tool: before(() => '- ', /^[-*+] /) },
   { name: 'Numbered list', icon: IconListNumbers, tool: before((line) => `${line + 1}. `, /^\d+\. /) },
+  { name: 'Task list', icon: IconCheckbox, tool: before(() => '- [ ] ', /^[-*+] \[[ xX]\] /) },
   { name: 'Quote', icon: IconQuote, tool: before(() => '> ', /^> /) },
   { name: 'Code', icon: IconCode, tool: around('`') },
   { name: 'Link', icon: IconLink, tool: link },
-];
+  { name: 'Table', icon: IconTable, tool: block('| Column 1 | Column 2 |\n| --- | --- |\n| Text | Text |') },
+  { name: 'Divider', icon: IconMinus, tool: block('---') },
+] as const satisfies { name: string; icon: unknown; tool: Tool }[];
+export type ToolName = (typeof tools)[number]['name'];
 
-/** Writes Markdown with buttons for its marks, and shows how it will look. The text stays as typed. */
+/** The buttons' meaning in the visual editor. */
+export interface VisualTools {
+  /** Those that apply to the selection. */
+  active: ToolName[];
+  run: (name: ToolName) => void;
+}
+
+// It is large, so it loads once it is needed. Typed text must survive if that fails.
+const VisualEditor = lazy(() =>
+  import('./VisualEditor').catch(() => ({
+    default: () => <ErrorNote>The visual editor could not be loaded. You can still change the text.</ErrorNote>,
+  })),
+);
+
+const views = ['Text', 'Split', 'Visual'] as const;
+type View = (typeof views)[number];
+const viewKey = 'editor-view';
+
+/** The view this person used last on this device. */
+function firstView(): View {
+  const saved = localStorage.getItem(viewKey);
+  return views.find((view) => view === saved) ?? (matchMedia('(min-width: 48rem)').matches ? 'Split' : 'Text');
+}
+
+/** Edits Markdown as text, visually, or both side by side, where a change in one shows in the other. */
 export function MarkdownEditor({
   id,
   label,
@@ -84,7 +124,17 @@ export function MarkdownEditor({
   error?: string;
   minRows: number;
 }) {
-  const [preview, setPreview] = useState(false);
+  const [view, setView] = useState(firstView);
+  /** Side by side, the buttons work on the part that was used last. */
+  const [inVisual, setInVisual] = useState(view === 'Visual');
+  const [visual, setVisual] = useState<VisualTools>();
+
+  function choose(next: View) {
+    localStorage.setItem(viewKey, next);
+    setView(next);
+    setInVisual(next === 'Visual');
+    if (next === 'Text') setVisual(undefined);
+  }
 
   function apply(tool: Tool) {
     const field = document.getElementById(id) as HTMLTextAreaElement;
@@ -96,50 +146,71 @@ export function MarkdownEditor({
     field.setSelectionRange(from + select[0], from + select[1]);
   }
 
-  const mode = (name: string, shown: boolean) => (
-    <Button
-      type="button"
-      size="sm"
-      hierarchy={preview === shown ? 'primary' : 'secondary'}
-      aria-pressed={preview === shown}
-      onClick={() => setPreview(shown)}
-    >
-      {name}
-    </Button>
-  );
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {mode('Write', false)}
-        {mode('Preview', true)}
-        {!preview && (
-          <div role="group" aria-label="Formatting" className="flex flex-wrap">
-            {tools.map(({ name, icon: Icon, tool }) => (
+        <div role="group" aria-label="View" className="flex gap-1">
+          {views.map((name) => (
+            <Button
+              key={name}
+              type="button"
+              size="sm"
+              hierarchy={view === name ? 'primary' : 'secondary'}
+              aria-pressed={view === name}
+              onClick={() => choose(name)}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        <div role="group" aria-label="Formatting" className="flex flex-wrap">
+          {tools.map(({ name, icon: Icon, tool }) => {
+            const active = inVisual && visual?.active.includes(name);
+            return (
               <button
                 key={name}
                 type="button"
                 aria-label={name}
+                aria-pressed={inVisual ? Boolean(active) : undefined}
                 title={name}
-                onClick={() => apply(tool)}
-                className="flex size-9 items-center justify-center rounded-md hover:bg-background-secondary"
+                disabled={inVisual && !visual}
+                onClick={() => (inVisual ? visual?.run(name) : apply(tool))}
+                className={`flex size-9 items-center justify-center rounded-md hover:bg-background-secondary disabled:opacity-40 ${active ? 'bg-background-secondary ring-1 ring-content-primary ring-inset' : ''}`}
               >
                 <Icon size={20} aria-hidden />
               </button>
-            ))}
+            );
+          })}
+        </div>
+      </div>
+      <div className={view === 'Split' ? 'grid gap-4 md:grid-cols-2' : ''}>
+        {view !== 'Visual' && (
+          <div className="min-w-0" onFocus={() => setInVisual(false)}>
+            <TextBox id={id} label={label} value={value} onChange={onChange} minRows={minRows} error={error} />
+          </div>
+        )}
+        {view !== 'Text' && (
+          <div className="flex min-w-0 flex-col gap-2">
+            <span aria-hidden className="text-sm">
+              {view === 'Visual' ? label : 'Visual'}
+            </span>
+            <div
+              className="flex-1 overflow-x-auto rounded-lg border border-stroke-secondary p-3 focus-within:outline-2 focus-within:outline-content-primary"
+              style={{ minHeight: `${minRows * 1.5}rem` }}
+            >
+              <Suspense fallback={<Loading />}>
+                <VisualEditor
+                  value={value}
+                  onChange={onChange}
+                  onFocus={() => setInVisual(true)}
+                  onTools={setVisual}
+                />
+              </Suspense>
+            </div>
           </div>
         )}
       </div>
-      {preview ? (
-        <>
-          <section aria-label="Preview" className="min-h-32 rounded-lg border border-stroke-primary p-4">
-            {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-content-secondary">Nothing to show yet.</p>}
-          </section>
-          {error && <ErrorNote>{error}</ErrorNote>}
-        </>
-      ) : (
-        <TextBox id={id} label={label} value={value} onChange={onChange} minRows={minRows} error={error} />
-      )}
+      {view === 'Visual' && error && <ErrorNote>{error}</ErrorNote>}
     </div>
   );
 }

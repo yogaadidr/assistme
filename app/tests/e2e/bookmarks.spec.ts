@@ -81,3 +81,59 @@ test('AC13.1 AC15.2 a shared folder is view only, and deleting it says what is l
   await expect(owners.getByRole('dialog')).toContainText('"Reading" and its 1 bookmark will be deleted');
   await expect(owners.getByRole('dialog')).toContainText('1 person will lose access.');
 });
+
+test('AC11.5 bookmarks are cards with a cover, and a click anywhere on one opens the site', async ({ page, context }) => {
+  const ana = await createMember('Ana');
+  const id = await createContainer('bookmarkFolders', ana, 'Reading', [{ title: 'Plain', createdAt: Date.UTC(2026, 0, 15, 12) }]);
+  await context.route('https://example.com/', (route) => route.fulfill({ contentType: 'text/html', body: 'Site' }));
+  await open(page, ana, `/bookmarks/${id}`);
+  await expect(bookmarks(page)).toContainText(['Created Jan 15, 2026']);
+  await page.getByRole('button', { name: 'Edit Plain' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit bookmark' });
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(dialog.getByRole('img', { name: 'Cover picture' })).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  const cover = bookmarks(page).first().locator('img');
+  await expect(cover).toHaveAttribute('src', /^data:image\/jpeg/);
+  await expectAccessible(page);
+  const opened = context.waitForEvent('page');
+  await cover.click({ force: true });
+  await expect((await opened).getByText('Site')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit Plain' }).click();
+  await expect(dialog.getByRole('img', { name: 'Cover picture' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove cover' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cover).toHaveCount(0);
+});
+
+test('AC11.6 a bookmark moves to another folder from its dialog', async ({ page }) => {
+  const [ana, budi] = [await createMember('Ana'), await createMember('Budi')];
+  const id = await createContainer('bookmarkFolders', ana, 'Reading', [{ title: 'Site' }]);
+  await open(page, ana, `/bookmarks/${id}`);
+  const dialog = page.getByRole('dialog', { name: 'Edit bookmark' });
+  const choice = dialog.getByRole('combobox', { name: 'Folder' });
+  // With nowhere to go, there is no choice.
+  await page.getByRole('button', { name: 'Edit Site' }).click();
+  await expect(dialog.getByLabel('Title')).toHaveValue('Site');
+  await expect(choice).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  const work = await createContainer('bookmarkFolders', ana, 'Work');
+  await createContainer('bookmarkFolders', budi, 'Shared', [], { [ana.uid]: 'edit' });
+  await createContainer('bookmarkFolders', budi, 'Only viewed', [], { [ana.uid]: 'view' });
+  await page.getByRole('button', { name: 'Edit Site' }).click();
+  await expect(choice).toHaveValue(id);
+  await expect(choice.getByRole('option')).toHaveText(['Reading', 'Shared (from Budi)', 'Work']);
+  await expectAccessible(page);
+  await choice.selectOption('Work');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(bookmarks(page)).toHaveCount(0);
+  await page.goto(`/bookmarks/${work}`);
+  await expect(bookmarks(page)).toContainText(['Site']);
+});

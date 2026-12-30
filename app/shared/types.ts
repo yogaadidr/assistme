@@ -35,9 +35,14 @@ export interface ItemSummary {
   version: number;
   level: Level;
   owner: Person;
+  createdAt: number;
   updatedAt: number;
   /** The note has a cover picture, which is fetched on its own. */
   hasCover?: boolean;
+  /** Only for notes. */
+  tags?: string[];
+  /** The folder of a note. Only its owner receives this. */
+  folder?: string;
   /** Set once someone picks a color for the board. */
   color?: BoardColor;
 }
@@ -47,7 +52,16 @@ export interface Item extends ItemSummary {
   people: PersonWithAccess[];
 }
 
+/** A folder that a person keeps their own notes in. A folder inside a folder holds only notes. */
+export interface NoteFolder {
+  id: string;
+  name: string;
+  /** The folder it is in, or empty. */
+  parent: string;
+}
+
 export interface Note extends Item {
+  tags: string[];
   body: string;
   /** A small picture as a `data:` address, or empty. */
   cover: string;
@@ -92,6 +106,8 @@ export interface Bookmark extends Entry {
   url: string;
   title: string;
   description: string;
+  /** It has a cover picture, which is fetched on its own. */
+  hasCover?: boolean;
 }
 
 /** A todo list or bookmark folder with everything in it. */

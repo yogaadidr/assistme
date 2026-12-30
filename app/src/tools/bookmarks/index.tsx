@@ -1,6 +1,7 @@
-import { IconBookmarks } from '@tabler/icons-react';
+import { IconBookmarks, IconFolder } from '@tabler/icons-react';
 import type { Bookmark, Container, ItemSummary } from '../../../shared/types';
 import { api } from '../../api';
+import { IconTile } from '../../colors';
 import { ContainerList } from '../../sharing/ContainerList';
 import type { Tool } from '../registry';
 import { Folder, place, SiteLink } from './Folder';
@@ -16,7 +17,13 @@ export const bookmarks: Tool = {
       index: true,
       loader: () => api<ItemSummary[]>('GET', place.api),
       element: (
-        <ContainerList<Bookmark> title="Bookmarks" place={place} show={(bookmark) => <SiteLink {...bookmark} />} />
+        <ContainerList<Bookmark>
+          title="Bookmarks"
+          place={place}
+          show={(bookmark) => <SiteLink {...bookmark} />}
+          icon={() => <IconTile icon={IconFolder} color="pink" />}
+          cards
+        />
       ),
     },
     {

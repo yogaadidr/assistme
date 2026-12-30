@@ -47,6 +47,26 @@ export function Select({ label, ...props }: { label: string } & SelectHTMLAttrib
   );
 }
 
+/** A list to choose from, with its label above it like the other fields. */
+export function SelectField({
+  id,
+  label,
+  value,
+  onChange,
+  children,
+}: Omit<FieldProps, 'error'> & { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span aria-hidden className="text-sm">
+        {label}
+      </span>
+      <Select id={id} label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        {children}
+      </Select>
+    </div>
+  );
+}
+
 export function ErrorNote({ children }: { children: ReactNode }) {
   return <Alert variant="critical" message={children} />;
 }

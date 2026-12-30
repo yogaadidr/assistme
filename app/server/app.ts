@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { ApiError } from './errors.js';
 import { bookmarkRoutes } from './tools/bookmarks.js';
+import { noteFolderRoutes } from './tools/noteFolders.js';
 import { noteRoutes } from './tools/notes.js';
 import { todoRoutes } from './tools/todo.js';
 import { userRoutes } from './users.js';
@@ -26,6 +27,7 @@ app.get('/health', (c) => c.json({ status: 'ok' }));
 app.route('/', userRoutes);
 app.route('/todo-lists', todoRoutes);
 app.route('/notes', noteRoutes);
+app.route('/note-folders', noteFolderRoutes);
 app.route('/bookmark-folders', bookmarkRoutes);
 
 app.notFound((c) => c.json({ code: 'not_found', message: 'Not found.' }, 404));

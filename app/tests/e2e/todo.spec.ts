@@ -99,8 +99,7 @@ test('AC8.8 a description is written with Markdown buttons and shown formatted',
   await use('Link');
   await page.keyboard.type('https://example.com/shop');
   await expect(text).toHaveValue('**fresh** [link](https://example.com/shop)');
-  await use('Preview');
-  await expect(page.getByRole('region', { name: 'Preview' }).locator('strong')).toHaveText('fresh');
+  await expect(page.getByRole('textbox', { name: 'Visual editor' }).locator('strong')).toHaveText('fresh');
   await expectAccessible(page);
   await use('Save');
   await expect(page.getByRole('dialog')).toHaveCount(0);

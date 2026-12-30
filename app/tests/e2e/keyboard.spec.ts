@@ -1,6 +1,9 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { createMember, open, uniqueEmail } from './support.js';
 
+// Each test presses Tab many times and looks at the focus.
+test.describe.configure({ timeout: 60_000 });
+
 /** Moves to something with Tab alone, as someone without a mouse would, and checks the focus can be seen. */
 async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeAttached();
@@ -146,7 +149,7 @@ for (const mode of ['light', 'dark'] as const) {
       await arrive(page, 'New note');
       await type(page, page.getByRole('textbox', { name: 'Title' }), 'Plan');
       await type(page, page.getByRole('textbox', { name: 'Text' }), '# Garden');
-      await press(page, button(page, 'Preview'));
+      await press(page, button(page, 'Visual'));
       await expect(page.getByRole('heading', { name: 'Garden' })).toBeVisible();
       await openDialog(page, page.getByRole('link', { name: 'Cancel' }));
       await press(page, button(page, 'Stay'));

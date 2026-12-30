@@ -69,14 +69,14 @@ Access to an item:
 
 ### Todo
 - R7: A member can create, rename and delete todo boards. A new member starts with one board named "My tasks", which behaves like any other. A board has a color, chosen from a fixed set, and its own columns, which can be added, renamed, reordered and deleted. A new board has To do, In progress and Done. The last column always holds the completed tasks; it can be renamed but not moved or deleted. Tasks of a deleted column move to the first one.
-- R8: On a board, a task has a title and optionally a description and a due date. It can be added, edited, moved, completed, reopened and deleted. A task is added and edited in a dialog. Each column can start a new task, which goes to that column. A task can be moved to any column by dragging it with a mouse, or by choosing the column in its dialog, which also works by touch and keyboard. The description is written in Markdown with formatting buttons and a preview, and shown formatted on the card. Within the open columns, tasks are ordered by due date with undated ones last, then by creation time. The last column shows the most recently completed first. Open tasks past their due date are marked overdue.
+- R8: On a board, a task has a title and optionally a description and a due date. It can be added, edited, moved, completed, reopened and deleted. A task is added and edited in a dialog. Each column can start a new task, which goes to that column. A task can be moved to any column by dragging it with a mouse, or by choosing the column in its dialog, which also works by touch and keyboard. The description is written in Markdown with formatting buttons, as text, in a visual editor, or in both side by side, and shown formatted on the card. Within the open columns, tasks are ordered by due date with undated ones last, then by creation time. The last column shows the most recently completed first. Open tasks past their due date are marked overdue.
 
 ### Notes
-- R9: A member can create, read, edit and delete notes. A note has a title and a body written in Markdown, shown formatted when reading (Q5), with formatting buttons and a preview when writing. It can have a cover picture. Notes are listed as cards with their cover, and are ordered by most recently changed.
+- R9: A member can create, read, edit and delete notes. A note has a title and a body written in Markdown, shown formatted when reading (Q5), with formatting buttons, as text, in a visual editor, or in both side by side when writing. It can have a cover picture. Notes are listed as cards with their cover, and are ordered by most recently changed. A card and the note itself show when the note was created and changed. A note can have tags, kept in small letters, and the notes can be filtered by one tag. A person can keep their own notes in folders, and those folders can hold folders, but no deeper. Folders are private to that person: a shared note shows no folder to others. Deleting a folder also deletes the folders inside it, but keeps the notes, which are then in no folder. Anyone who can read a note can export its title and text as a Markdown file.
 
 ### Bookmarks
 - R10: A member can create, rename and delete bookmark folders.
-- R11: Within a folder, a bookmark has a web address, a title and optionally a description. It can be added, edited, opened and deleted; adding and editing happen in a dialog. If no title is given, the site's name taken from the address is used (Q10). Bookmarks are ordered by title.
+- R11: Within a folder, a bookmark has a web address, a title and optionally a description. It can be added, edited, opened and deleted; adding and editing happen in a dialog. It can have a cover picture, and is shown as a card with its cover and the day it was created. If no title is given, the site's name taken from the address is used (Q10). Bookmarks are ordered by title.
 
 ### Across tools
 - R12: Each tool has a search that finds text in everything the user can access in that tool, ignoring upper and lower case.
@@ -111,7 +111,9 @@ Access to an item:
 | Task or bookmark description | no | 2,000 characters |
 | Note body | no | 100,000 characters |
 | Column name | yes | 50 characters; 2 to 12 columns on a board |
-| Note cover | no | any size, made smaller to about 150 KB before saving |
+| Folder name for notes | yes | 50 characters; 100 folders for each person |
+| Tag | no | 30 characters; 10 tags on a note |
+| Note or bookmark cover | no | any size, made smaller to about 150 KB before saving |
 | Web address | yes | 2,048 characters |
 
 Spaces at the start and end of titles and addresses are removed before checking.
@@ -157,22 +159,29 @@ Spaces at the start and end of titles and addresses are removed before checking.
 - AC8.7: Given a move that cannot be saved, when the save fails, then the task returns to its column and shows the reason.
 
 ### Notes
-- AC8.8: Given a task's dialog, when the user formats the description with the buttons, then the preview and the card show it formatted.
+- AC8.8: Given a task's dialog, when the user formats the description with the buttons, then the visual editor and the card show it formatted.
 - AC9.1: Given a member, when they save a note with headings, lists, links and emphasis, then reading it shows them formatted.
 - AC9.2: Given a note containing HTML or script text, when anyone reads it, then nothing runs.
 - AC9.3: Given unsaved changes, when the user tries to leave the note, then they are warned and can stay.
 - AC9.4: Given several notes, when a note is changed, then it moves to the top of its group.
 - AC9.5: Given a note the user can edit, when they choose a JPEG, PNG or WebP picture as its cover, then the note and its card show it, only to people with access. Any other file is refused with the reason.
+- AC9.6: Given a member's folders, when they put a note in a folder or in a folder inside it, then it is listed there. A third level is refused.
+- AC9.7: Given notes with tags, when the user chooses a tag, then only notes with that tag are listed, from all folders and from others.
+- AC9.9: Given a text and the visual editor side by side, when the user changes either one, then the other shows the change.
+- AC9.10: Given a note, when the user only looks at it in the visual editor, then its text stays exactly as it was. Text the visual editor would lose, such as pictures, HTML and link references, can only be changed as text.
+- AC9.8: Given a note the user can read, when they export it, then they get a `.md` file named after the note with its title and its text as typed.
 
 ### Bookmarks
 - AC10.1: Given a member, when they create or rename a folder with a valid name, then the new name is shown and is still there after a reload.
 - AC11.1: Given a folder the user can edit, when they save `https://example.com/page` without a title, then the bookmark is titled `example.com`.
 - AC11.2: Given an address typed without `http://` or `https://`, such as `example.com`, when it is saved, then `https://` is added.
 - AC11.3: Given an address of another kind, such as `javascript:` or `file:`, or one that is not valid, when the user saves, then it is refused with the reason.
+- AC11.5: Given a bookmark the user can edit, when they choose a picture as its cover, then its card shows it, only to people with access.
+- AC11.6: Given a bookmark the user can edit, when they choose another folder in its dialog and save, then it moves there with its cover and created date. Only folders they can edit are offered.
 - AC11.4: Given a bookmark, when the user opens it, then the site opens in a new tab and the app stays open.
 
 ### Across tools
-- AC12.1: Given own and shared items, when the user searches part of a word in a title, note body, description or web address in any letter case, then matches from both groups appear, each showing the item it belongs to.
+- AC12.1: Given own and shared items, when the user searches part of a word in a title, tag, note body, description or web address in any letter case, then matches from both groups appear, each showing the item it belongs to.
 - AC12.2: Given an item the user cannot access, when they search text it contains, then it does not appear.
 - AC12.3: Given no match, when the user searches, then the screen says so and the search can be cleared.
 - AC13.1: Given an item, when its owner gives an active member view access, then that member finds it in their shared group on their next load and has no way to change it.
@@ -212,8 +221,8 @@ NFR6 is covered by AC9.2 and AC11.3. NFR7 is covered by AC-NFR1.
 - Sign-in without Google, open registration, and sharing with people who have no account or by public link
 - Sharing a single task or bookmark, moving entries between items, and passing ownership to someone else
 - Reminders, notifications, recurring tasks, priorities, subtasks and assigning tasks
-- Attachments, images in the text of notes, tags, note folders and version history
-- Importing or exporting data, browser extensions and page previews for bookmarks
+- Attachments, images in the text of notes, tags on anything but notes, and version history
+- Importing data, exporting anything but a single note, browser extensions and page previews for bookmarks
 - Working offline, app store versions, and seeing others' changes without reloading
 - Permanently erasing a user account
 

@@ -210,3 +210,27 @@ Each task is one reviewable change, ordered so the app stays runnable after ever
 - Parallel-safe: no
 - Touches: server/, shared/, src/
 - Definition of done: API and browser tests cover columns, colors, covers, adding a task from a column, the formatting buttons and tasks stored before custom columns. Every changed screen passes the accessibility check in both modes and by keyboard.
+
+## T23: Note folders, tags and export, bookmark cards with covers
+- Status: in-progress (requested by the owner on 2026-12-30; waiting for the owner's review)
+- Satisfies: [AC9.6, AC9.7, AC9.8, AC11.5, AC12.1]
+- Depends on: [T22]
+- Parallel-safe: no
+- Touches: server/, shared/, src/
+- Definition of done: API and browser tests cover two folder levels, who may move a note and see its folder, tags in the filter and search, and bookmark covers being removed with their bookmark. Every changed screen passes the accessibility check in both modes.
+
+## T24: Text, split and visual views for the Markdown editor
+- Status: in-progress (requested by the owner on 2026-12-30; waiting for the owner's review)
+- Satisfies: [AC8.8, AC9.9, AC9.10]
+- Depends on: [T23]
+- Parallel-safe: no
+- Touches: src/MarkdownEditor.tsx, src/VisualEditor.tsx, src/Markdown.tsx
+- Definition of done: Browser tests cover editing on both sides, text that is only looked at, text the visual editor would lose, and the visual editor failing to load. The views pass the accessibility check in both modes.
+
+## T25: Move a bookmark to another folder
+- Status: in-progress (requested by the owner on 2026-12-30; waiting for the owner's review)
+- Satisfies: [AC11.6]
+- Depends on: [T23]
+- Parallel-safe: no
+- Touches: server/items.ts, shared/schemas.ts, src/tools/bookmarks/Folder.tsx
+- Definition of done: API and browser tests cover access to both folders, the cover moving along, a repeated request and a save from an old version.

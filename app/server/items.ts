@@ -29,6 +29,8 @@ export interface ItemDoc {
   pageCounts?: number[];
   /** Only for notes. */
   hasCover?: boolean;
+  tags?: string[];
+  folder?: string;
   /** Only for todo boards. */
   color?: BoardColor;
 }
@@ -54,6 +56,8 @@ export interface EntryKind {
   patch: z.ZodType<{ version: number }>;
   /** The fields a search looks through. */
   searched: string[];
+  /** Each entry can have a cover picture, stored on its own because a page of entries has no room for them. */
+  covers?: boolean;
   /** Turns what was sent into what is stored. `current` is missing for a new entry. */
   settle: (sent: Content, current?: Content) => Content;
 }
@@ -109,6 +113,9 @@ export async function accessibleItems(kind: ItemKind, uid: string, fields?: stri
   return results.flatMap(({ docs }) => docs);
 }
 
+/** The stored fields that a summary is made of. */
+const listed = ['ownerId', 'access', 'title', 'version', 'createdAt', 'updatedAt', 'hasCover', 'tags', 'folder', 'color'];
+
 export async function summaries(docs: DocumentSnapshot[], uid: string): Promise<ItemSummary[]> {
   const items = docs.map((doc) => ({ id: doc.id, item: doc.data() as ItemDoc }));
   const people = await findPeople(items.map(({ item }) => item.ownerId));
@@ -121,12 +128,18 @@ const summary = (id: string, item: ItemDoc, uid: string, people: Map<string, Per
   version: item.version,
   level: levelOf(item, uid)!,
   owner: people.get(item.ownerId)!,
+  createdAt: item.createdAt,
   updatedAt: item.updatedAt,
+  ...(item.tags && { tags: item.tags }),
+  // Folders are the owner's own order, which nobody else sees.
+  ...(item.folder && item.ownerId === uid && { folder: item.folder }),
   ...(item.hasCover && { hasCover: true }),
   ...(item.color && { color: item.color }),
 });
 
 const pageRef = (item: DocumentReference, page: number) => item.collection('pages').doc(String(page));
+
+const coverRef = (item: DocumentReference, entry: string) => item.collection('covers').doc(entry);
 
 const pageRefs = (item: DocumentReference, { pageCounts = [] }: ItemDoc) =>
   pageCounts.map((_, page) => pageRef(item, page));
@@ -178,7 +191,7 @@ export function itemRoutes(kind: ItemKind) {
 
   routes.get('/', async (c) => {
     const { uid } = c.get('user');
-    const docs = await accessibleItems(kind, uid, ['ownerId', 'access', 'title', 'version', 'updatedAt', 'hasCover', 'color']);
+    const docs = await accessibleItems(kind, uid, listed);
     return c.json(await summaries(docs, uid));
   });
 
@@ -247,7 +260,10 @@ export function itemRoutes(kind: ItemKind) {
     const ref = itemRef(kind, c.req.param('id'));
     await db.runTransaction(async (tx) => {
       const item = permit(await tx.get(ref), c.get('user').uid, 'owner');
-      for (const page of pageRefs(ref, item)) tx.delete(page);
+      const pages = pageRefs(ref, item);
+      const entries = kind.entries?.covers ? entriesOf(await readPages(pages, tx)) : [];
+      for (const { id, hasCover } of entries) if (hasCover) tx.delete(coverRef(ref, id));
+      for (const page of pages) tx.delete(page);
       tx.delete(ref);
     });
     return c.body(null, 204);
@@ -299,16 +315,30 @@ function readSearch(c: Context): string {
 function entryRoutes(kind: ItemKind, entryKind: EntryKind) {
   const routes = new Hono<Env>();
 
-  /** Runs a change on the item's entries, all read in the same transaction. */
-  const change = <T>(
-    c: Context<Env>,
-    work: (tx: Transaction, item: { ref: DocumentReference; pageCounts: number[] }, pages: Page[]) => T,
-  ): Promise<T> => {
-    const ref = itemRef(kind, c.req.param('id') ?? '');
-    return db.runTransaction(async (tx) => {
-      const item = permit(await tx.get(ref), c.get('user').uid, 'edit');
-      return work(tx, { ref, pageCounts: item.pageCounts ?? [] }, await readPages(pageRefs(ref, item), tx));
-    });
+  /** An item whose entries may be changed, all read in the same transaction. */
+  const open = async (tx: Transaction, id: string, uid: string) => {
+    const ref = itemRef(kind, id);
+    const item = permit(await tx.get(ref), uid, 'edit');
+    return { ref, pageCounts: item.pageCounts ?? [], pages: await readPages(pageRefs(ref, item), tx) };
+  };
+  type Opened = Awaited<ReturnType<typeof open>>;
+
+  const change = <T>(c: Context<Env>, work: (tx: Transaction, item: Opened) => T | Promise<T>): Promise<T> =>
+    db.runTransaction(async (tx) => work(tx, await open(tx, c.req.param('id') ?? '', c.get('user').uid)));
+
+  const insert = (tx: Transaction, { ref, pageCounts }: Opened, id: string, entry: Page[string]) => {
+    const room = pageCounts.findIndex((count) => count < pageSize);
+    const page = room < 0 ? pageCounts.length : room;
+    tx.set(pageRef(ref, page), { entries: { [id]: entry } }, { merge: true });
+    const counts = [...pageCounts];
+    counts[page] = (counts[page] ?? 0) + 1;
+    tx.update(ref, { pageCounts: counts });
+  };
+
+  const remove = (tx: Transaction, { ref, pageCounts }: Opened, id: string, page: number, entry: Page[string]) => {
+    if (entry.hasCover) tx.delete(coverRef(ref, id));
+    tx.update(pageRef(ref, page), new FieldPath('entries', id), FieldValue.delete());
+    tx.update(ref, { pageCounts: pageCounts.with(page, pageCounts[page]! - 1) });
   };
 
   const locate = (pages: Page[], id: string) => {
@@ -317,19 +347,32 @@ function entryRoutes(kind: ItemKind, entryKind: EntryKind) {
     return { page, entry: pages[page]![id]! };
   };
 
+  const coverOf = (doc: DocumentSnapshot): string => doc.get('cover') ?? '';
+
+  if (entryKind.covers) {
+    routes.get('/:entry/cover', async (c) => {
+      const ref = itemRef(kind, c.req.param('id') ?? '');
+      permit(await ref.get(), c.get('user').uid, 'view');
+      const id = c.req.param('entry');
+      if (!schemas.id.safeParse(id).success) throw gone();
+      return c.json({ cover: coverOf(await coverRef(ref, id).get()) });
+    });
+  }
+
   routes.post('/', async (c) => {
-    const { id, ...sent } = await readBody(c, entryKind.input);
-    const saved = await change(c, (tx, { ref, pageCounts }, pages) => {
+    const { id, cover, ...sent } = (await readBody(c, entryKind.input)) as { id: string; cover?: string } & Content;
+    const saved = await change(c, (tx, item) => {
       // A repeated request finds the entry it already added.
-      const existing = entriesOf(pages).find((entry) => entry.id === id);
+      const existing = entriesOf(item.pages).find((entry) => entry.id === id);
       if (existing) return existing;
-      const entry = { ...entryKind.settle(sent), version: 1, createdAt: Date.now() };
-      const room = pageCounts.findIndex((count) => count < pageSize);
-      const page = room < 0 ? pageCounts.length : room;
-      tx.set(pageRef(ref, page), { entries: { [id]: entry } }, { merge: true });
-      const counts = [...pageCounts];
-      counts[page] = (counts[page] ?? 0) + 1;
-      tx.update(ref, { pageCounts: counts });
+      const entry = {
+        ...entryKind.settle(sent),
+        ...(cover && { hasCover: true }),
+        version: 1,
+        createdAt: Date.now(),
+      };
+      if (cover) tx.set(coverRef(item.ref, id), { cover });
+      insert(tx, item, id, entry);
       return { id, ...entry };
     });
     return c.json(saved, 201);
@@ -337,13 +380,33 @@ function entryRoutes(kind: ItemKind, entryKind: EntryKind) {
 
   routes.patch('/:entry', async (c) => {
     const id = c.req.param('entry');
-    const { version, ...sent } = await readBody(c, entryKind.patch);
-    const saved = await change(c, (tx, { ref }, pages) => {
-      const { page, entry } = locate(pages, id);
+    const { version, cover, folder, ...sent } = (await readBody(c, entryKind.patch)) as {
+      version: number;
+      cover?: string;
+      /** The item to move the entry to, for kinds that allow it. */
+      folder?: string;
+    } & Content;
+    const saved = await change(c, async (tx, item) => {
+      const target = folder && folder !== item.ref.id ? await open(tx, folder, c.get('user').uid) : undefined;
+      // A repeated request finds the entry it already moved.
+      const moved = target && entriesOf(target.pages).find((entry) => entry.id === id);
+      if (moved) return moved;
+      const { page, entry } = locate(item.pages, id);
       const settled = entryKind.settle(sent, entry);
-      refuseStale({ id, ...entry }, version, settled);
+      const stored = entryKind.covers && { cover: coverOf(await tx.get(coverRef(item.ref, id))) };
+      refuseStale({ id, ...entry, ...stored }, version, { ...settled, ...(cover !== undefined && { cover }) });
+      if (cover !== undefined) settled.hasCover = cover !== '';
       const next = { ...entry, ...settled, version: entry.version + 1 };
-      tx.update(pageRef(ref, page), new FieldPath('entries', id), next);
+      if (target) {
+        remove(tx, item, id, page, entry);
+        insert(tx, target, id, next);
+        const kept = cover ?? (stored && stored.cover);
+        if (kept) tx.set(coverRef(target.ref, id), { cover: kept });
+      } else {
+        if (cover) tx.set(coverRef(item.ref, id), { cover });
+        else if (cover === '') tx.delete(coverRef(item.ref, id));
+        tx.update(pageRef(item.ref, page), new FieldPath('entries', id), next);
+      }
       return { id, ...next };
     });
     return c.json(saved);
@@ -351,10 +414,9 @@ function entryRoutes(kind: ItemKind, entryKind: EntryKind) {
 
   routes.delete('/:entry', async (c) => {
     const id = c.req.param('entry');
-    await change(c, (tx, { ref, pageCounts }, pages) => {
-      const { page } = locate(pages, id);
-      tx.update(pageRef(ref, page), new FieldPath('entries', id), FieldValue.delete());
-      tx.update(ref, { pageCounts: pageCounts.with(page, pageCounts[page]! - 1) });
+    await change(c, (tx, item) => {
+      const { page, entry } = locate(item.pages, id);
+      remove(tx, item, id, page, entry);
     });
     return c.body(null, 204);
   });

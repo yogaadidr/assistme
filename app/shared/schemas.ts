@@ -25,9 +25,23 @@ const cover = z
   .max(maxCover, 'This picture is too large.')
   .regex(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z\d+/]+={0,2})?$/, 'Choose a JPEG, PNG or WebP picture.');
 
+export const maxTags = 10;
+/** Tags are kept in small letters, so that "Work" and "work" are the same one. */
+const tags = z
+  .array(z.string().trim().toLowerCase().min(1).max(30, 'Use at most 30 characters for each tag.'))
+  .transform((all) => [...new Set(all)])
+  .pipe(z.array(z.string()).max(maxTags, `Use at most ${maxTags} tags.`));
+
+/** The ID of a folder, or empty for none. */
+const folder = z.union([z.literal(''), id]);
+export const noteFolderChoice = z.object({ folder });
+const folderName = z.string().trim().min(1, 'Enter a name.').max(50, maxLength(50));
+export const noteFolderInput = z.object({ id, name: folderName, parent: folder });
+export const noteFolderPatch = z.object({ name: folderName });
+
 const note = { title: itemTitle, body: z.string().max(100_000, maxLength(100_000)) };
-export const noteInput = z.object({ id, ...note, cover: cover.optional() });
-export const notePatch = z.object({ version, ...z.object({ ...note, cover }).partial().shape });
+export const noteInput = z.object({ id, ...note, cover: cover.optional(), tags: tags.optional(), folder: folder.optional() });
+export const notePatch = z.object({ version, ...z.object({ ...note, cover, tags }).partial().shape });
 
 /** A new todo board, or a bookmark folder. */
 export const itemInput = z.object({ id, title: itemTitle });
@@ -67,7 +81,7 @@ function isWebAddress(address: string) {
   }
 }
 
-const url = z
+export const webAddress = z
   .string()
   .trim()
   .transform(withPrefix)
@@ -80,9 +94,10 @@ const url = z
   );
 
 /** Without a title, a bookmark is named after its site. */
-const bookmark = { url, title: entryTitle, description };
-export const bookmarkInput = z.object({ id, ...bookmark });
-export const bookmarkPatch = z.object({ version, ...z.object(bookmark).partial().shape });
+const bookmark = { url: webAddress, title: entryTitle, description };
+export const bookmarkInput = z.object({ id, ...bookmark, cover: cover.optional() });
+/** With another folder, the bookmark moves there. */
+export const bookmarkPatch = z.object({ version, ...z.object({ ...bookmark, cover, folder: id }).partial().shape });
 
 export const searchInput = z.object({
   search: z.string().trim().min(1, 'Enter something to search for.').max(200, maxLength(200)),

@@ -189,7 +189,14 @@ for (const mode of ['light', 'dark'] as const) {
       await check(page);
 
       const body = `# One\n\n## Two\n\n- a [link](https://example.com)\n\n> quoted\n\n\`code\`\n\n    ${longWord}${longWord}\n\n${longWord}`;
-      const id = await createItem('notes', ana, longWord, { body }, { [budi.uid]: 'view' });
+      const folders = { outer: { name: longWord.slice(0, 50), parent: '' }, inner: { name: 'Inner', parent: 'outer' } };
+      await db.doc(`noteFolders/${ana.uid}`).set({ folders });
+      const own = { body, tags: ['a'.repeat(30), 'garden'], folder: 'gone' };
+      const id = await createItem('notes', ana, longWord, own, { [budi.uid]: 'view' });
+      await createItem('notes', ana, 'Inside', { body, folder: 'inner' });
+      await page.goto('/notes/folders/inner');
+      await expect(page.getByRole('link', { name: 'Inside' })).toBeVisible();
+      await check(page);
       await page.goto('/notes');
       await expect(page.getByRole('region', { name: 'Mine' }).getByRole('link')).toBeVisible();
       await check(page);
@@ -213,8 +220,13 @@ for (const mode of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByText('Enter a title.')).toBeVisible();
       await check(page);
-      await page.getByRole('button', { name: 'Preview' }).click();
+      await page.getByRole('textbox', { name: 'Text' }).fill('# One\n\n- [ ] do\n\n| a | b |\n| --- | --- |\n| c | d |');
+      await expect(page.getByRole('columnheader', { name: 'a' })).toBeVisible();
       await check(page);
+      for (const view of ['Text', 'Visual']) {
+        await page.getByRole('button', { name: view, exact: true }).click();
+        await check(page);
+      }
       await page.getByRole('link', { name: 'Cancel' }).click();
       await expect(page.getByRole('dialog')).toContainText('Leave without saving?');
       await check(page);

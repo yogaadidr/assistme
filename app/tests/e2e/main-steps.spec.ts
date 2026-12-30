@@ -104,7 +104,7 @@ for (const width of [360, 768, 1440]) {
       await arrive(page, 'New note');
       await page.getByLabel('Title').fill('Plan');
       await page.getByRole('textbox', { name: 'Text' }).fill(`# Garden\n\n- **water**\n\n    ${longWord}${longWord}\n\n${longWord}`);
-      await page.getByRole('button', { name: 'Preview' }).click();
+      await page.getByRole('button', { name: 'Visual', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Garden' })).toBeVisible();
       await expectNoSidewaysScroll(page);
       await page.getByRole('button', { name: 'Save' }).click();
@@ -121,7 +121,10 @@ for (const width of [360, 768, 1440]) {
       await arrive(page, 'Plan');
       await page.getByRole('link', { name: 'Edit' }).click();
       await arrive(page, 'Edit note');
-      await page.getByRole('textbox', { name: 'Text' }).fill('Changed');
+      // The view is remembered.
+      await page.getByRole('textbox', { name: 'Visual editor' }).click();
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type('Changed');
       await page.getByRole('button', { name: 'Save' }).click();
       await arrive(page, 'Plan');
       await expect(page.getByText('Changed', { exact: true })).toBeVisible();

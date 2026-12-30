@@ -71,7 +71,7 @@ Firestore (Singapore), closed to direct browser access
 
 ### D9: Notes are rendered as Markdown without HTML
 - Context: R9, NFR6.
-- Decision: `react-markdown` with HTML and images turned off. Editing uses a plain text area with formatting buttons and Write and Preview tabs, shared by notes and task descriptions. An editor library was not used: those that hide the marks rewrite what was typed, which breaks AC9.2.
+- Decision: `react-markdown` with HTML and images turned off. Notes and task descriptions share an editor with three views: a plain text area, a visual editor made with Tiptap (added 2026-12-30 at the owner's request), and both side by side. Markdown stays the stored form. Tiptap writes it in its own style, so the text only changes once someone edits visually, and texts with parts it would lose are read-only there. It is loaded when first needed. `remark-gfm` shows the tables, task lists and struck-out text that it can write.
 - Covers are made smaller in the browser and stored in the note as a JPEG, so no file storage service is needed. The list only says which notes have one, and each card fetches its own.
 - Consequences: images in the text do not show, which matches the spec's scope.
 
@@ -89,9 +89,12 @@ Firestore, in `asia-southeast1` (Singapore), next to the API. **The location can
 | `invitations/{emailLower}` | email, invitedBy, createdAt |
 | `todoLists/{id}`, `bookmarkFolders/{id}` | ownerId, access, title, version, pageCounts, createdAt, updatedAt; boards also color and columns (ID and name, in order) |
 | `todoLists/{id}/pages/{n}` | entries: map of task ID to title, description, dueDate, column, completedAt, createdAt, version |
-| `bookmarkFolders/{id}/pages/{n}` | entries: map of bookmark ID to url, title, description, createdAt, version |
-| `notes/{id}` | ownerId, access, title, body, cover, hasCover, version, createdAt, updatedAt |
+| `bookmarkFolders/{id}/pages/{n}` | entries: map of bookmark ID to url, title, description, hasCover, createdAt, version |
+| `notes/{id}` | ownerId, access, title, body, cover, hasCover, tags, folder, version, createdAt, updatedAt |
+| `noteFolders/{uid}` | folders: map of folder ID to name and parent (empty at the first level) |
+| `bookmarkFolders/{id}/covers/{bookmarkId}` | cover, kept apart because a page of 50 bookmarks has no room for pictures |
 
+- A note whose folder no longer exists counts as being in none, so deleting a folder changes no notes.
 - `access` maps a user ID to `view` or `edit`. "Shared with me" is one query on that user's key. Firestore indexes such keys automatically, so no custom indexes are planned.
 - `pageCounts` holds the number of entries in each page. It gives the total for the delete confirmation.
 - `dueDate` is a plain date (`2026-12-31`) with no time. "Overdue" is worked out on the user's device.
@@ -115,9 +118,12 @@ All addresses start with `/api`. Every request carries `Authorization: Bearer <I
 | `GET /{tool}/{id}` | owner, editor, viewer | One item with its content |
 | `PATCH /{tool}/{id}` | owner, editor | Change name, note text and cover, or a board's color and columns; needs `version` |
 | `GET /notes/{id}/cover` | owner, editor, viewer | The cover of a note |
+| `GET /bookmark-folders/{id}/entries/{entryId}/cover` | owner, editor, viewer | The cover of a bookmark |
+| `PUT /notes/{id}/folder` | owner | Put a note in one of the owner's folders; does not change its version |
+| `GET`, `POST`, `PATCH`, `DELETE /note-folders[/{id}]` | active member | Only the caller's own folders |
 | `DELETE /{tool}/{id}` | owner | Delete the item, its entries and all access |
 | `PUT /{tool}/{id}/access/{uid}`, `DELETE /{tool}/{id}/access/{uid}` | owner; a person may delete their own | Share, change or remove access |
-| `POST`, `PATCH`, `DELETE /{tool}/{id}/entries[/{entryId}]` | owner, editor | Tasks and bookmarks; `PATCH` needs `version` |
+| `POST`, `PATCH`, `DELETE /{tool}/{id}/entries[/{entryId}]` | owner, editor | Tasks and bookmarks; `PATCH` needs `version`, and with another `folder` it moves a bookmark there in the same transaction, for owners and editors of both |
 | `GET /{tool}/search` | active member | Matches with the item each belongs to |
 
 The search text travels in the `X-Search` header, URL-encoded, so private text stays out of addresses and access logs.
@@ -133,7 +139,7 @@ Errors have the form `{ code, message, fields?, latest? }`:
 | 409 | The version is out of date (`latest` is included), the last admin would be removed, or the email is already invited or registered |
 
 ## Dependencies and integrations
-- Running the app: React 19, React Router, `@idds/react`, `@tabler/icons-react`, Tailwind 4, `react-markdown`, Firebase web SDK (sign-in only), Hono, Zod, `firebase-admin`, `google-auth-library` (already part of `firebase-admin`; used directly because `firebase-admin` passes the service account key to Firestore in a deprecated way). Node 24. Exact versions are locked at setup.
+- Running the app: React 19, React Router, `@idds/react`, `@tabler/icons-react`, Tailwind 4, `react-markdown` with `remark-gfm`, Tiptap, Firebase web SDK (sign-in only), Hono, Zod, `firebase-admin`, `google-auth-library` (already part of `firebase-admin`; used directly because `firebase-admin` passes the service account key to Firestore in a deprecated way). Node 24. Exact versions are locked at setup.
 - `jose` is held at 5.10.0 for `jwks-rsa`, a part of `firebase-admin`: Vercel cannot load version 6 from there, and the API then fails to start. Remove the hold in `package.json` once `tests/api/hosting.test.ts` passes without it.
 - Building and testing: Vite, TypeScript, Vitest, Playwright, axe, Firebase emulators.
 - The owner must create: a Firebase project with Google sign-in and Firestore, and a Vercel project. Settings needed are the Firebase web settings, the service account key and `FIRST_ADMIN_EMAIL`.
